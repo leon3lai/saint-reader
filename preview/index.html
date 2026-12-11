@@ -2265,7 +2265,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <button data-p="night"><span class="sw" style="background:#121516"></span>夜間</button>
 </div>
 <p class="fnote">這些設定會套用到所有聖人傳記。</p>
-<p class="fnote" id="verNote">頁面版本：12月11日 08:13（若與最新發布時間不同，請關掉頁面再重新打開）</p>
+<p class="fnote" id="verNote">頁面版本：12月11日 12:07（若與最新發布時間不同，請關掉頁面再重新打開）</p>
 <p class="fnote">小技巧：在畫面左半邊往右滑開啟目錄，在右半邊往左滑開啟閱讀設定。</p>
 </div>
 </div>
@@ -2476,8 +2476,8 @@ const route=()=>{
 };
 $('closeSet').addEventListener('click',closeAll);
 
-/* swipes that follow the finger: a rightward swipe starting in the left part of the screen pulls out the
-   contents, a leftward swipe starting in the right part pulls out the settings; dragging an open panel back
+/* swipes that follow the finger: a rightward swipe anywhere on the screen pulls out the
+   contents, a leftward swipe anywhere pulls out the settings; dragging an open panel back
    toward its side closes it. The outermost strip of the screen belongs to the phone's own back gesture. */
 let g=null;
 const SYS=16;
@@ -2501,19 +2501,19 @@ addEventListener('touchstart',e=>{
   if(e.target.closest('.recap,.player,.findbar,input,select,textarea')||document.getElementById('recap').classList.contains('on'))return;
   if(drawer.classList.contains('on')&&!wide())mode='closeNav';
   else if(sheet.classList.contains('on'))mode='closeSet';
-  else if(x<W*.45&&(!book||!wide()))mode='openNav';
-  else if(x>W*.55)mode='openSet';
+  else mode='open';  /* direction decides: rightward = contents, leftward = settings, from anywhere */
   if(!mode)return;
   if(x<SYS&&!e.target.closest('a,button'))e.preventDefault();
-  g={mode,x0:x,y0:t.clientY,t0:Date.now(),lock:0,p:mode.startsWith('close')?1:0,w:panelOf(mode).offsetWidth||300};
+  g={mode,x0:x,y0:t.clientY,t0:Date.now(),lock:0,p:mode.startsWith('close')?1:0,w:mode==='open'?300:(panelOf(mode).offsetWidth||300)};
 },{passive:false});
 addEventListener('touchmove',e=>{
   if(!g)return;
   const t=e.touches[0],dx=t.clientX-g.x0,dy=t.clientY-g.y0;
   if(!g.lock){
-    if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
+    if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+    if(g.mode==='open'){if(dx>0&&(!book||!wide()))g.mode='openNav';else if(dx<0)g.mode='openSet';else{g=null;return}g.w=panelOf(g.mode).offsetWidth||300}
     const dirOk=g.mode==='openNav'||g.mode==='closeSet'?dx>0:dx<0;
-    if(Math.abs(dx)>Math.abs(dy)*1.6&&dirOk){g.lock=1;if(g.mode==='openNav')prepNav()}
+    if(Math.abs(dx)>Math.abs(dy)*1.2&&dirOk){g.lock=1;if(g.mode==='openNav')prepNav()}
     else{g=null;return}
   }
   e.preventDefault();
