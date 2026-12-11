@@ -2265,7 +2265,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <button data-p="night"><span class="sw" style="background:#121516"></span>夜間</button>
 </div>
 <p class="fnote">這些設定會套用到所有聖人傳記。</p>
-<p class="fnote" id="verNote">頁面版本：12月11日 12:07（若與最新發布時間不同，請關掉頁面再重新打開）</p>
+<p class="fnote" id="verNote">頁面版本：12月11日 12:32（若與最新發布時間不同，請關掉頁面再重新打開）</p>
 <p class="fnote">小技巧：在畫面左半邊往右滑開啟目錄，在右半邊往左滑開啟閱讀設定。</p>
 </div>
 </div>
@@ -2856,7 +2856,7 @@ player.addEventListener('touchend',e=>{if(!ok)return;const t=e.changedTouches[0]
 $('tStop').addEventListener('click',closePlayer);
 $('tClose').addEventListener('click',closePlayer);
 document.addEventListener('click',e=>{
-  const s=e.target.closest('.startlisten');if(s){unlock();openPlayer();buildItems();tts.i=0;tts.pi=0;play();return}
+  const s=e.target.closest('.startlisten');if(s){unlock();openPlayer();buildItems();tts.i=0;tts.pi=0;handScroll=0;forceFollow=true;play();return}
   if(e.target.closest('#tapPop,#noteBox'))return;
   if(!tts.on&&book){tapMenu(e);return}
   if(!book)return;
