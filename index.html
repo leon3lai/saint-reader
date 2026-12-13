@@ -2887,16 +2887,17 @@ blockquote{margin:0 0 1em;padding:.6em 1em;border-left:3px solid var(--gold);bac
 .dhomebtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:10px;color:var(--green);text-decoration:none;font-size:.93em}
 .dhomebtn{line-height:1;align-items:center}.dhomebtn svg{flex:none;display:block;margin:0;width:1.1em;height:1.1em}
 .dhomebtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-/* 底部三個正方形：左上一位、中回首頁、右下一位；缺少時留空白，位置不變 */
+/* 底部三欄：左「‹ 上一位」、中書目（房子圖示）、右「下一位 ›」；等寬固定高度，缺少時留白、位置不變 */
 .dfoot{grid-template-columns:repeat(3,1fr);gap:8px}
 .dfoot .dbooks{display:contents}
-.dfoot .dbooks .bn,.dhomebtn{width:100%;min-height:0;aspect-ratio:1/1;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:12px;text-align:center;flex-wrap:nowrap}
+.dfoot .dbooks .bn,.dhomebtn{width:100%;min-width:0;height:84px;box-sizing:border-box;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:12px;text-align:center;text-decoration:none!important}
+.dhomebtn{order:2;font-size:.8em}
+.dhomebtn svg{width:32px;height:32px}
 .dfoot .dbooks .bn.none{display:flex}
-.dfoot .dbooks .bn small{font-size:.78em}
-.dfoot .dbooks .bn b{font-size:.9em}
+.dfoot .dbooks .bn small{font-size:.95em;line-height:1.2}
+.dfoot .dbooks .bn b{display:none}
 .dfoot .dbooks .bn.prev,.dfoot .dbooks .bn.none:first-child{order:1}
 .dfoot .dbooks .bn.next,.dfoot .dbooks .bn.none:last-child{order:3}
-.dhomebtn{order:2;font-size:.9em}
 .subs a{padding:8px 16px 8px 30px;font-size:0.933em;color:var(--soft)}
 .dlist a.done{color:var(--soft)}
 .dlist a.cur{color:var(--green);border-left-color:var(--gold);background:var(--band)}
@@ -3047,7 +3048,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <ol class="dlist" id="dlist"></ol>
 <div class="dfoot">
 <div class="dbooks" id="dbooks"></div>
-<a class="dhomebtn" href="#" data-home="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg>回到書目首頁</a>
+<a class="dhomebtn" href="#" data-home="1" aria-label="回到書目首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg>書目</a>
 </div>
 </nav>
 
@@ -3285,7 +3286,7 @@ const route=()=>{
   document.body.classList.toggle('reading',!!book);document.body.classList.toggle('home',!book);
   if(book){
     dlist.innerHTML=book.querySelector('.navtpl').innerHTML;
-    $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML;
+    $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML.replace(/上一位聖人/g,'上一位').replace(/下一位聖人/g,'下一位');
     $('dTitle').textContent='目錄';
     links=new Map([...dlist.querySelectorAll('a[data-to]')].map(a=>[a.dataset.to,a]));
     readable=[...book.querySelectorAll('.wrap p,.wrap h2,.wrap h3,.wrap h4,.wrap li,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card')];
