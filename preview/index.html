@@ -2887,14 +2887,14 @@ blockquote{margin:0 0 1em;padding:.6em 1em;border-left:3px solid var(--gold);bac
 .dhomebtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:10px;color:var(--green);text-decoration:none;font-size:.93em}
 .dhomebtn{line-height:1;align-items:center}.dhomebtn svg{flex:none;display:block;margin:0;width:1.1em;height:1.1em}
 .dhomebtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-/* 底部三欄：左「‹ 上一位」、中書目（房子圖示）、右「下一位 ›」；等寬固定高度，缺少時留白、位置不變 */
+/* 底部三欄：左「‹ 上一位」、中房子圖示加「書目」、右「下一位 ›」；同邊框、圓角、高度與內距、同色，缺少時留白 */
 .dfoot{grid-template-columns:repeat(3,1fr);gap:8px}
 .dfoot .dbooks{display:contents}
-.dfoot .dbooks .bn,.dhomebtn{width:100%;min-width:0;height:84px;box-sizing:border-box;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:12px;text-align:center;text-decoration:none!important}
+.dfoot .dbooks .bn,.dhomebtn{width:100%;min-width:0;height:64px;box-sizing:border-box;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--green)!important;text-align:center;text-decoration:none!important}
 .dhomebtn{order:2;font-size:.8em}
-.dhomebtn svg{width:32px;height:32px}
-.dfoot .dbooks .bn.none{display:flex}
-.dfoot .dbooks .bn small{font-size:.95em;line-height:1.2}
+.dhomebtn svg,.dfoot .cv{width:28px;height:28px;flex:none;display:block;margin:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dfoot .dbooks .bn.none{display:flex;border:0;background:none}
+.dfoot .dbooks .bn small{display:flex;align-items:center;justify-content:center;gap:3px;font-size:.85em;line-height:1.2;white-space:nowrap;color:var(--green)}
 .dfoot .dbooks .bn b{display:none}
 .dfoot .dbooks .bn.prev,.dfoot .dbooks .bn.none:first-child{order:1}
 .dfoot .dbooks .bn.next,.dfoot .dbooks .bn.none:last-child{order:3}
@@ -3048,7 +3048,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <ol class="dlist" id="dlist"></ol>
 <div class="dfoot">
 <div class="dbooks" id="dbooks"></div>
-<a class="dhomebtn" href="#" data-home="1" aria-label="回到書目首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg>書目</a>
+<a class="dhomebtn" href="#" data-home="1" aria-label="回到書目首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg><span>書目</span></a>
 </div>
 </nav>
 
@@ -3286,7 +3286,7 @@ const route=()=>{
   document.body.classList.toggle('reading',!!book);document.body.classList.toggle('home',!book);
   if(book){
     dlist.innerHTML=book.querySelector('.navtpl').innerHTML;
-    $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML.replace(/上一位聖人/g,'上一位').replace(/下一位聖人/g,'下一位');
+    $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML.replace(/‹ 上一位聖人/g,'<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3l-8 9 8 9"/></svg>上一位').replace(/下一位聖人 ›/g,'下一位<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l8 9-8 9"/></svg>');
     $('dTitle').textContent='目錄';
     links=new Map([...dlist.querySelectorAll('a[data-to]')].map(a=>[a.dataset.to,a]));
     readable=[...book.querySelectorAll('.wrap p,.wrap h2,.wrap h3,.wrap h4,.wrap li,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card')];
