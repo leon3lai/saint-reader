@@ -2887,6 +2887,16 @@ blockquote{margin:0 0 1em;padding:.6em 1em;border-left:3px solid var(--gold);bac
 .dhomebtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:10px;color:var(--green);text-decoration:none;font-size:.93em}
 .dhomebtn{line-height:1;align-items:center}.dhomebtn svg{flex:none;display:block;margin:0;width:1.1em;height:1.1em}
 .dhomebtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* 底部三個正方形：左上一位、中回首頁、右下一位；缺少時留空白，位置不變 */
+.dfoot{grid-template-columns:repeat(3,1fr);gap:8px}
+.dfoot .dbooks{display:contents}
+.dfoot .dbooks .bn,.dhomebtn{width:100%;min-height:0;aspect-ratio:1/1;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border-radius:12px;text-align:center;flex-wrap:nowrap}
+.dfoot .dbooks .bn.none{display:flex}
+.dfoot .dbooks .bn small{font-size:.78em}
+.dfoot .dbooks .bn b{font-size:.9em}
+.dfoot .dbooks .bn.prev,.dfoot .dbooks .bn.none:first-child{order:1}
+.dfoot .dbooks .bn.next,.dfoot .dbooks .bn.none:last-child{order:3}
+.dhomebtn{order:2;font-size:.9em}
 .subs a{padding:8px 16px 8px 30px;font-size:0.933em;color:var(--soft)}
 .dlist a.done{color:var(--soft)}
 .dlist a.cur{color:var(--green);border-left-color:var(--gold);background:var(--band)}
