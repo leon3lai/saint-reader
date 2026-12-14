@@ -198,6 +198,8 @@ blockquote{margin:0 0 1em;padding:.6em 1em;border-left:3px solid var(--gold);bac
 .bn.none{border:0;background:none}
 .bn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .end{text-align:center;color:var(--soft);font-size:.85em;margin-top:2em!important}
+/* single-saint pages (preview/lucy/ etc.): no shelf, no prev/next, no home links */
+body.solo .booknav,body.solo .dbooks,body.solo .dhomebtn,body.solo #goHome,body.solo a[data-home]{display:none!important}
 </style>
 <div id="main">
 <main class="book" id="book-lucy" data-key="lucy" data-name="聖女路濟亞" data-min="37" hidden>
@@ -3895,6 +3897,9 @@ addEventListener('scroll',()=>{if(!pop.hidden)hidePop()},{passive:true});
 addEventListener('hashchange',()=>{hidePop();closeNote()});
 const tapToast=t=>{let d=$('tapToast');if(!d){d=document.createElement('div');d.id='tapToast';document.body.appendChild(d)}d.textContent=t;d.classList.add('on');clearTimeout(d._t);d._t=setTimeout(()=>d.classList.remove('on'),1400)};
 
+/* per-saint links: ?b=KEY opens that saint alone (the page keeps its own URL in the address bar) */
+{const solo=new URLSearchParams(location.search).get('b');
+  if(solo&&document.getElementById('book-'+solo)){document.body.classList.add('solo');if(location.hash!=='#'+solo)history.replaceState(null,'',location.pathname+'?b='+encodeURIComponent(solo)+'#'+solo)}}
 addEventListener('hashchange',route);
 route();
 }
