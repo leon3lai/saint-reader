@@ -3004,7 +3004,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <span class="sh">速度</span>
 <div class="rrow"><button id="tSlow" class="rstep" aria-label="放慢">−</button><input type="range" id="tRateR" min="0.5" max="2" step="0.05" value="1.1" aria-label="朗讀速度"><button id="tFast" class="rstep" aria-label="加快">＋</button><output id="tRateV">1.10×</output></div>
 <span class="sh">音調</span>
-<div class="seg" id="tPitches"><button data-p="0.85">低沉</button><button data-p="1">標準</button><button data-p="1.15">明亮</button></div>
+<div class="seg" id="tPitches"><button data-p="0.85">低沉</button><button data-p="1">標準</button><button data-p="1.15">明亮</button></div><p class="tnote" id="tPitchNote"></p>
 <span class="sh">定時關閉</span>
 <div class="seg" id="tSleep"><button data-s="0">不關閉</button><button data-s="15">15 分</button><button data-s="30">30 分</button><button data-s="60">60 分</button><button data-s="ch">本章完</button></div>
 <span class="sh">朗讀方式</span>
@@ -3072,6 +3072,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 .seg>*+*{border-left:1px solid var(--line)}
 .seg button{cursor:pointer}
 .seg output{color:var(--soft);font-size:0.933em}
+.seg.dim{opacity:.4}.seg button:disabled{cursor:not-allowed;color:var(--soft)}
 .seg button[aria-pressed=true]{background:var(--band);color:var(--green);font-weight:600;box-shadow:inset 0 -3px 0 var(--green)}
 .papers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .papers button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;cursor:pointer;font-size:min(0.867em,15px);white-space:nowrap;color:var(--soft)}
@@ -3494,7 +3495,10 @@ const fillVoices=()=>{
   $('tVoiceNote').textContent=fallback?'這台手機沒有台灣國語的聲音，暫時用其他中文聲音代替。':'';
 };
 /* the picker lists the recording only for books that have one; "rec-off" decides which is active */
-const syncVoiceSel=()=>{const sel=$('tVoice');sel.value=sel._rec&&get('rec-off')!=='1'?'rec':String(sel._k||0)};
+const recOn=()=>{const s=$('tVoice');return !!(s&&s._rec&&get('rec-off')!=='1')};
+/* recorded narration ignores pitch: grey the pitch buttons out while it is on */
+const syncPitchUI=()=>{const on=recOn(),box=$('tPitches');box.querySelectorAll('button').forEach(b=>b.disabled=on);box.classList.toggle('dim',on);$('tPitchNote').textContent=on?'錄製語音不支援調整音調，改用合成語音即可調整。':''};
+const syncVoiceSel=()=>{const sel=$('tVoice');sel.value=sel._rec&&get('rec-off')!=='1'?'rec':String(sel._k||0);syncPitchUI()};
 window.__fillVoices=fillVoices;
 fillVoices();
 if(synth){synth.addEventListener?.('voiceschanged',fillVoices);if('onvoiceschanged' in synth)synth.onvoiceschanged=fillVoices}
@@ -3505,6 +3509,7 @@ $('tVoice').addEventListener('change',e=>{const el=e.target;
   tts.voice=v;el._k=+el.value;put('tts-voice',v.voiceURI||v.name);
   if(el._rec){put('rec-off','1');if(tts.playing)restartPart();return}
   if(tts.playing)resumePart()});
+$('tVoice').addEventListener('change',syncPitchUI);
 const segPick=(box,attr,val)=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===String(val)));
 const rates=[0.8,0.9,1,1.1,1.2,1.3,1.4,1.5];
 const fmtR=r=>r.toFixed(2).replace(/0$/,'')+'×';
