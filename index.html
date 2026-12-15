@@ -3140,7 +3140,7 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 <span class="sh">速度</span>
 <div class="rrow"><button id="tSlow" class="rstep" aria-label="放慢">−</button><input type="range" id="tRateR" min="0.5" max="2" step="0.05" value="1.1" aria-label="朗讀速度"><button id="tFast" class="rstep" aria-label="加快">＋</button><output id="tRateV">1.10×</output></div>
 <span class="sh">音調</span>
-<div class="seg" id="tPitches"><button data-p="0.85">低沉</button><button data-p="1">標準</button><button data-p="1.15">明亮</button></div><p class="tnote" id="tPitchNote"></p>
+<div class="seg" id="tPitches"><button data-p="0.85">低沉</button><button data-p="1">標準</button><button data-p="1.15">明亮</button></div>
 <span class="sh">定時關閉</span>
 <div class="seg" id="tSleep"><button data-s="0">不關閉</button><button data-s="15">15 分</button><button data-s="30">30 分</button><button data-s="60">60 分</button><button data-s="ch">本章完</button></div>
 <span class="sh">朗讀方式</span>
@@ -3208,7 +3208,6 @@ body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 .seg>*+*{border-left:1px solid var(--line)}
 .seg button{cursor:pointer}
 .seg output{color:var(--soft);font-size:0.933em}
-.seg.dim{opacity:.4}.seg button:disabled{cursor:not-allowed;color:var(--soft)}
 .seg button[aria-pressed=true]{background:var(--band);color:var(--green);font-weight:600;box-shadow:inset 0 -3px 0 var(--green)}
 .papers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .papers button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;cursor:pointer;font-size:min(0.867em,15px);white-space:nowrap;color:var(--soft)}
@@ -3623,29 +3622,20 @@ const fillVoices=()=>{
   vs.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
   {const seen=new Set();vs=vs.filter(v=>{const k=v.name.trim().toLowerCase()+'|'+v.lang;if(seen.has(k))return false;seen.add(k);return true})}
   let rn=0;const lab=v=>raw(v)?'台灣國語聲音 '+(++rn):v.name.replace(/\s*[\(（][^)）]*(Taiwan|台灣|臺灣|Chinese|中文)[^)）]*[\)）]\s*/gi,' ').replace(/^(Microsoft|Google)\s*/i,'').trim()+(fallback?'（'+(/CN/i.test(v.lang)?'大陸口音':v.lang)+'）':'');
-  const hasRec=recFor();
-  sel.innerHTML=(hasRec?'<option value="rec">專用錄音（台灣口音）</option>':'')+(vs.length?vs.map((v,k)=>'<option value="'+k+'">'+esc(lab(v))+'</option>').join(''):'<option>這台手機沒有中文聲音</option>');
+  sel.innerHTML=(vs.length?vs.map((v,k)=>'<option value="'+k+'">'+esc(lab(v))+'</option>').join(''):'<option>這台手機沒有中文聲音</option>');
   const saved=get('tts-voice');let k=vs.findIndex(v=>v.voiceURI===saved||v.name===saved);if(k<0)k=0;
-  tts.voice=vs[k]||null;sel._vs=vs;sel._k=k;sel._rec=hasRec;
-  syncVoiceSel();
+  tts.voice=vs[k]||null;sel._vs=vs;sel._k=k;
+  sel.value=String(k);
   $('tVoiceNote').textContent=fallback?'這台手機沒有台灣國語的聲音，暫時用其他中文聲音代替。':'';
 };
-/* the picker lists the recording only for books that have one; "rec-off" decides which is active */
-const recOn=()=>{const s=$('tVoice');return !!(s&&s._rec&&get('rec-off')!=='1')};
-/* recorded narration ignores pitch: grey the pitch buttons out while it is on */
-const syncPitchUI=()=>{const on=recOn(),box=$('tPitches');box.querySelectorAll('button').forEach(b=>b.disabled=on);box.classList.toggle('dim',on);$('tPitchNote').textContent=on?'錄製語音不支援調整音調，改用合成語音即可調整。':''};
-const syncVoiceSel=()=>{const sel=$('tVoice');sel.value=sel._rec&&get('rec-off')!=='1'?'rec':String(sel._k||0);syncPitchUI()};
 window.__fillVoices=fillVoices;
 fillVoices();
 if(synth){synth.addEventListener?.('voiceschanged',fillVoices);if('onvoiceschanged' in synth)synth.onvoiceschanged=fillVoices}
 $('tTry').addEventListener('click',()=>{if(!synth)return;unlock();if(tts.playing)pause();synth.cancel();setTimeout(()=>{const u=new SpeechSynthesisUtterance('您好，這是聖人傳記的語音導讀，現在試聽這個聲音。');u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;window.__tryU=u;synth.speak(u)},150)});
 $('tVoice').addEventListener('change',e=>{const el=e.target;
-  if(el.value==='rec'){put('rec-off','0');if(tts.playing)restartPart();return}
   const v=el._vs&&el._vs[+el.value];if(!v)return;
   tts.voice=v;el._k=+el.value;put('tts-voice',v.voiceURI||v.name);
-  if(el._rec){put('rec-off','1');if(tts.playing)restartPart();return}
   if(tts.playing)resumePart()});
-$('tVoice').addEventListener('change',syncPitchUI);
 const segPick=(box,attr,val)=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===String(val)));
 const rates=[0.8,0.9,1,1.1,1.2,1.3,1.4,1.5];
 const fmtR=r=>r.toFixed(2).replace(/0$/,'')+'×';
@@ -3758,27 +3748,13 @@ const highlight=()=>{
   if(force)followTo(el,0,true);else keepReading(el,null,0);
 };
 /* recorded narration: one MP3 per paragraph, played with an <audio> element */
-const VMAP=null;/* self-made narration retired: browser speech only */
-function recFor(){try{return !!(book&&VMAP[book.dataset.key])}catch(e){return false}}
 if(window.__fillVoices)window.__fillVoices();
 const A=new Audio();A.preload='auto';try{A.preservesPitch=true;A.webkitPreservesPitch=true}catch(e){}
 const pre=[];
-const recSeg=el=>{if(!VMAP||get('rec-off')==='1')return null;const m=VMAP[book.dataset.key],x=m&&m.s[sayKey(el)];return x?{url:m.f[x[0]],s:x[1],e:x[2]}:null};
 const ms=()=>{try{if(!('mediaSession' in navigator))return;const el=tts.items[tts.i],sec=el&&el.closest('section'),h=sec&&sec.querySelector('h2');
   navigator.mediaSession.metadata=new MediaMetadata({title:h?h.textContent:'',artist:(book.querySelector('h1')||{}).textContent||'',album:'聖人傳記'});
   navigator.mediaSession.playbackState=tts.playing?'playing':'paused'}catch(e){}};
 const stopSpeech=()=>{tts.gen++;if(synth)synth.cancel();if(!A.paused)A.pause()};
-/* recorded audio plays straight through a whole book: follow along by time */
-A.addEventListener('timeupdate',()=>{if(!tts.rec||!tts.playing||A.paused)return;const t=A.currentTime;let i=tts.i,sg=recSeg(tts.items[i]);if(!sg)return;keepReading(tts.items[i],sg,t);
-  while(sg&&t>=sg.e-0.02){const n=recSeg(tts.items[i+1]||document.body);if(!n||n.url!==sg.url)return;i++;sg=n}
-  while(i>0&&sg&&t<sg.s-0.05){const n=recSeg(tts.items[i-1]);if(!n||n.url!==sg.url)break;i--;sg=n}
-  if(i===tts.i)return;
-  const ch=tts.items[tts.i].closest('section');tts.i=i;tts.pi=0;
-  if(tts.sleepAt&&Date.now()>=tts.sleepAt){pause();tts.sleepAt=0;segPick($('tSleep'),'s','0');$('tNow').textContent='定時已到，已停止朗讀';return}
-  if(tts.sleepCh&&tts.startCh&&tts.items[i].closest('section')!==tts.startCh){pause();tts.sleepCh=false;segPick($('tSleep'),'s','0');$('tNow').textContent='本章已朗讀完畢';return}
-  markItem(tts.items[i]);if(tts.items[i].closest('section')!==ch)ms()});
-A.addEventListener('error',()=>{if(!tts.rec||!tts.playing||!A.dataset.url)return;tts.rec=false;tts.noRec=true;stopSpeech();speakPart();tts.noRec=false});
-A.addEventListener('ended',()=>{if(!tts.rec||!tts.playing)return;const sg=recSeg(tts.items[tts.i]);let i=tts.i;while(tts.items[i+1]&&(recSeg(tts.items[i+1])||{}).url===(sg||{}).url)i++;tts.i=i+1;tts.pi=0;tts.off=0;speakPart()});
 /* iOS only lets a page speak if the first speak() happens inside a tap: call this at the top of every tap that starts speech */
 let unlocked=false;
 const unlock=()=>{if(!A.dataset.ok){A.dataset.ok=1;A.src='data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';A.play().catch(()=>{})}if(unlocked||!synth)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.rate=2;synth.speak(u);unlocked=true}catch(e){}};
@@ -3794,14 +3770,6 @@ const speakPart=()=>{
     if(tts.sleepCh&&tts.startCh&&el.closest('section')!==tts.startCh){pause();tts.sleepCh=false;segPick($('tSleep'),'s','0');$('tNow').textContent='本章已朗讀完畢';return}
     tts.parts=splitParts(cleanSpeech(el));markItem(el);
   }
-  const sg=tts.pi===0&&!tts.noRec?recSeg(el):null;
-  if(sg){
-    const gen=tts.gen;tts.rec=true;
-    const go=()=>{if(gen!==tts.gen)return;const t=A.currentTime;if(!(t>=sg.s-0.05&&t<sg.e-0.05)||tts.off===0)A.currentTime=sg.s;tts.off=0;A.playbackRate=tts.rate;A.play().catch(()=>{if(gen===tts.gen){tts.rec=false;tts.noRec=true;speakPart();tts.noRec=false}})};
-    if(!A.src.endsWith(sg.url)){A.src=sg.url;A.dataset.url=sg.url;A.addEventListener('loadedmetadata',go,{once:true});A.load()}else go();
-    ms();return;
-  }
-  tts.rec=false;
   const full=tts.parts[tts.pi];
   if(!full){tts.i++;tts.pi=0;tts.off=0;speakPart();return}
   const off=Math.min(tts.off||0,full.length);const text=full.slice(off);
@@ -3843,8 +3811,8 @@ const resumePart=()=>{
   }
   tts.off=(tts.off||0)+pos;stopSpeech();setTimeout(speakPart,60)};
 let rateT=0;
-const liveRate=r=>{tts.rate=r;showRate(r);if(tts.rec&&!A.paused){A.playbackRate=r;tts.uRate=r;return}clearTimeout(rateT);rateT=setTimeout(()=>{if(tts.playing&&Math.abs(tts.rate-(tts.uRate||0))>0.001)resumePart()},350)};
-const play=()=>{unlock();$('tNow').style.whiteSpace='';if(!synth&&!VMAP){$('tNow').textContent='這個瀏覽器不支援語音朗讀';return}if(!tts.items.length)buildItems();tts.playing=true;document.body.classList.add('playing');status();const el=tts.items[tts.i],sg=el&&recSeg(el);restartPart(!!(sg&&A.src.endsWith(sg.url)&&A.currentTime>=sg.s&&A.currentTime<sg.e));ms()};
+const liveRate=r=>{tts.rate=r;showRate(r);clearTimeout(rateT);rateT=setTimeout(()=>{if(tts.playing&&Math.abs(tts.rate-(tts.uRate||0))>0.001)resumePart()},350)};
+const play=()=>{unlock();$('tNow').style.whiteSpace='';if(!synth){$('tNow').textContent='這個瀏覽器不支援語音朗讀';return}if(!tts.items.length)buildItems();tts.playing=true;document.body.classList.add('playing');status();restartPart();ms()};
 const pause=()=>{tts.playing=false;stopSpeech();status();ms()};
 const startAt=(el)=>{buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING?false:true);if(k<0)k=0}tts.i=k;tts.pi=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
