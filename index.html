@@ -4192,12 +4192,12 @@ const buildItems=(keepPlace)=>{
   if(keepPlace&&cur){const k=tts.items.indexOf(cur);tts.i=k>=0?k:Math.min(tts.i,tts.items.length-1)}
 };
 const MAXP=60;
-/* pauses between pieces (ms, at 1x speed; faster reading shortens them a little) */
+/* pauses between pieces (ms) */
 const GAP_SENT=0;     /* between sentences in one paragraph (0 = next sentence is queued, no gap) */
-const GAP_PARA=700;   /* between paragraphs */
-const GAP_HEAD=1000;  /* after a chapter heading */
-const GAP_QUOTE=900;  /* before and after a scripture quote */
-const gapMs=ms=>Math.round(ms/Math.max(0.8,Math.min(1.5,tts.rate||1)));
+const GAP_PARA=400;   /* between paragraphs */
+const GAP_HEAD=700;   /* after a chapter heading */
+const GAP_QUOTE=400;  /* before and after a scripture quote */
+const gapMs=ms=>ms;
 const splitParts=t=>{
   /* one sentence per piece; a sentence that is too long is cut at commas */
   const out=[];
