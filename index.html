@@ -3593,7 +3593,8 @@ body.home .where{padding-left:10px}
 .sw2[aria-checked=true]{background:var(--green)}
 .sw2[aria-checked=true]::after{transform:translateX(20px)}
 .tnote{font-size:.8em;color:var(--soft);line-height:1.6;margin:10px 0 0}
-.wrap .speaking{background:var(--band);box-shadow:-8px 0 0 var(--band),8px 0 0 var(--band),-11px 0 0 var(--gold);border-radius:2px}
+.wrap .speaking{--sp:color-mix(in srgb,var(--goldt) 13%,transparent);background:var(--sp);box-shadow:-8px 0 0 var(--sp),8px 0 0 var(--sp);border-radius:0}
+.wrap blockquote.speaking{box-shadow:none}
 body.playing .wrap p,body.playing .wrap li,body.playing .wrap h2,body.playing .wrap h3,body.playing .wrap h4,body.playing .wrap dd,body.playing .wrap blockquote,body.playing .wrap .card{cursor:pointer}
 body.playing .fabs,body.barshown .fabs{bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--ph,120px))}
 body.barshown .wrap{padding-bottom:calc(7em + var(--ph,120px))}
@@ -4226,6 +4227,7 @@ const buildItems=(keepPlace)=>{
     if(tts.skipRefs&&el.closest('.refs,#'+book.dataset.key+'-refs'))return false;
     if(tts.skipRefs){const sec=el.closest('section');const h=sec&&sec.querySelector('h2');if(h&&/參考資料|資料來源|史料說明|史料補充/.test(h.textContent))return false}
     if(el.tagName==='H1')return false;
+    {const lab=x=>x&&/^\s*(中文)?近似發音[：:]?\s*$/.test(x.textContent);if(lab(el)||lab(el.previousElementSibling))return false}  /* the Chinese-letter spelling of Greek or Hebrew sounds like nonsense when spoken */
     if(el.tagName==='H2'){const sec=el.closest('section');if(sec&&![...sec.querySelectorAll('p,li,blockquote,.card')].some(x=>!x.closest('.facts,.toc')&&/[\u3400-\u9fff]/.test(x.textContent)))return false}
     if(/^H[34]$/.test(el.tagName))return false;  /* sub-headings are not read, only the chapter heading (H2) */
     if(el.classList.contains('label')){const n=el.nextElementSibling;if(n&&!/[\u3400-\u9fff]/.test(cleanSpeech(n)))return false}
