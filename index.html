@@ -4151,15 +4151,67 @@ setRate(tts.rate);setPitch(tts.pitch);segPick($('tSleep'),'s','0');
 $('tSleep').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;segPick($('tSleep'),'s',b.dataset.s);
   tts.sleepCh=b.dataset.s==='ch';tts.sleepAt=(!tts.sleepCh&&+b.dataset.s)?Date.now()+b.dataset.s*60000:0;tts.startCh=tts.sleepCh?curItemCh():null;status()});
 
+/* how text is spoken: numbers, years, scripture references, symbols and foreign words are turned into words the voice reads naturally (the page itself is unchanged) */
+const sayFix=(()=>{
+  const HAN=/[\u3400-\u9fff]/,D='零一二三四五六七八九';
+  const FL='A-Za-z\\u00C0-\\u024F\\u0300-\\u036F\\u0370-\\u03FF\\u1E00-\\u1FFF\\u0590-\\u05FF';
+  const reF=new RegExp('['+FL+'][\\s'+FL+'\'’.\\-:&]*['+FL+'.]','g'),hasF=new RegExp('['+FL+']{2}');
+  const noF=s=>s.replace(reF,m=>m.replace(/[.\s]/g,'').length>=2?' ':m);
+  const cn4=n=>{if(n<10)return D[n];if(n<20)return '十'+(n%10?D[n%10]:'');const u=['千','百','十',''];let s='',z=false,st=false;
+    String(n).padStart(4,'0').split('').forEach((c,i)=>{const d=+c;if(!d){if(st)z=true;return}if(z){s+='零';z=false}s+=D[d]+u[i];st=true});return s};
+  const cn=n=>n<1e4?cn4(n):cn4(Math.floor(n/1e4))+'萬'+(n%1e4?(n%1e4<1000?'零':'')+cn4(n%1e4):'');
+  const yr=s=>s.split('').map(c=>D[+c]).join('');
+  const BK={'瑪':'瑪竇福音','谷':'馬爾谷福音','路':'路加福音','若':'若望福音','宗':'宗徒大事錄','羅':'羅馬書','格前':'格林多前書','格後':'格林多後書','迦':'迦拉達書','弗':'厄弗所書','斐':'斐理伯書','哥':'哥羅森書','得前':'得撒洛尼前書','弟前':'弟茂德前書','弟後':'弟茂德後書','希':'希伯來書','雅':'雅各伯書','伯前':'伯多祿前書','若一':'若望一書','默':'若望默示錄','詠':'聖詠','箴':'箴言','依':'依撒意亞','耶':'耶肋米亞','創':'創世紀','出':'出谷紀','智':'智慧篇','德':'德訓篇','約':'約伯傳'};
+  const DASH='[－–—~～\\-]';
+  return t=>{
+    if(!t)return t;
+    t=t.replace(/https?:\/\/\S+/g,'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[：:]\s*(?=\d+[：:]\d)/g,'：');
+    const hadF=hasF.test(t);
+    /* a foreign word glossed in brackets, 名字 Lucia 與 lux（光明）: only the gloss is read */
+    t=t.replace(new RegExp('['+FL+'][\\s'+FL+'\'’.\\-]*\\s*[（(]([^（()）]*)[)）]','g'),(m,inner)=>HAN.test(inner)&&!hasF.test(inner)?'「'+inner.trim()+'」':m);
+    /* bracketed notes: foreign names in brackets are dropped; the rest is read as an aside between commas */
+    t=t.replace(/[（(]([^（()）]*)[)）]/g,(m,inner)=>{
+      let s=inner;if(hasF.test(s))s=noF(s);
+      s=s.replace(/^[\s，、,;；:：]+|[\s，、,;；:：]+$/g,'');
+      if(!s||(!HAN.test(s)&&!/\d/.test(s)))return '';
+      if(hasF.test(inner)&&(/^(的|源自|也稱|又稱|或|和|即|原文)/.test(s)||/^[\u3400-\u9fff]{0,4}文$/.test(s)))return '';
+      return '，'+s+'，'});
+    /* foreign words in running text: a short clause left with only a label (德文名為、拉丁文) is dropped */
+    if(hasF.test(t))t=t.split(/([，。；：！？、])/).map((c,i)=>{if(i%2||!hasF.test(c))return c;const s=noF(c).trim();const h=(s.match(/[\u3400-\u9fff]/g)||[]).length;
+      return (!h||(h<=6&&/(名為|名叫|稱為|稱作|叫作|叫|原文|寫作|文|和|與|或|即|為)$/.test(s)))?'':s}).join('');
+    /* scripture references: 路 12:11–12 → 路加福音十二章十一到十二節 */
+    t=t.replace(/(^|[^\u3400-\u9fff])(格前|格後|得前|弟前|弟後|伯前|若一|[瑪谷路若宗羅迦弗斐哥希雅默詠箴依耶創出智德約])\s*(?=\d+[:：]\d)/g,(m,a,b)=>a+'《'+BK[b]+'》');
+    t=t.replace(/(\d+)[:：](\d+)(?:\s*[－–—~～\-]\s*(\d+))?/g,(m,c,v,w)=>cn(+c)+'章'+cn(+v)+(w?'到'+cn(+w):'')+'節');
+    /* years: 931－950年 → 九三一年到九五零年; 1597年 → 一五九七年 */
+    t=t.replace(new RegExp('(\\d{3,4})\\s*年?\\s*(?:'+DASH+'|至|到)\\s*(\\d{3,4})\\s*年','g'),(m,a,b)=>yr(a)+'年到'+yr(b)+'年');
+    t=t.replace(/(\d{3,4})(?=\s*年)/g,(m,a)=>yr(a));
+    t=t.replace(/(^|[^\d.])(1\d{3}|20\d{2})(?![\d.%])/g,(m,a,b)=>a+yr(b));
+    /* other numbers */
+    t=t.replace(new RegExp('(\\d+)\\s*'+DASH+'\\s*(\\d+)','g'),'$1到$2');
+    t=t.replace(/(\d+)\s*[%％]/g,(m,a)=>'百分之'+cn(+a));
+    t=t.replace(/(\d+)\.(\d+)/g,(m,a,b)=>cn(+a)+'點'+yr(b));
+    t=t.replace(/\d+/g,(m,o,s)=>(m==='2'&&/^[位個人次天名座本種隻件條歲年週周倍]/.test(s.slice(o+1)))?'兩':cn(+m));
+    /* symbols */
+    t=t.replace(/\s*[｜|]\s*/g,'，').replace(/[·・‧•]/g,'').replace(/\s*(——|—|──)\s*/g,'，').replace(/([\u3400-\u9fff])\s*[－–\-]\s*(?=[\u3400-\u9fff])/g,'$1')
+      .replace(/\s*[／/]\s*/g,'或').replace(/\s*[＆&]\s*/g,'和').replace(/[～~※＊*#＃]/g,'').replace(/(?<=[\u3400-\u9fff])[．.](?=[\u3400-\u9fff])/g,'');
+    /* tidy up */
+    t=t.replace(/《\s*》|「\s*」|『\s*』|“\s*”/g,'').replace(/([\u3400-\u9fff，。、：；！？「」『』《》])\s+/g,'$1').replace(/\s+(?=[\u3400-\u9fff，。、：；！？「」『』《》])/g,'')
+      .replace(/[，、]+(?=[，、。：；！？」』》）])/g,'').replace(/([「『《：；])[，、]+/g,'$1').replace(/[：；]+(?=[。！？])/g,'').replace(/，{2,}/g,'，')
+      .replace(/^[\s，、：；。]+/,'').replace(/[，、]+$/,'').replace(/\s{2,}/g,' ').trim();
+    t=t.replace(/([！？])[。．]+/g,'$1');
+    if(hadF&&/^[\u3400-\u9fff]{0,6}[：:]?$/.test(t))return '';
+    return t;
+  };
+})();
+window.__sayFix=sayFix;
 /* what is read: the text blocks of the book in order */
 const cleanSpeech=(el)=>{
-  if(el.classList.contains('card')){const C=/[\u3400-\u9fff]/,b=el.querySelector('b'),bt=b?b.textContent.trim():'';const parts=[...el.querySelectorAll('p')].map(p=>{const k=p.querySelector('span'),v=p.textContent.slice(k?k.textContent.length:0).trim();return C.test(v)?(k?k.textContent.trim()+'：':'')+v:''}).filter(Boolean);if(C.test(bt))parts.unshift(bt);return parts.join('，')}
+  if(el.classList.contains('card')){const C=/[\u3400-\u9fff]/,b=el.querySelector('b'),bt=b?b.textContent.trim():'';const parts=[...el.querySelectorAll('p')].map(p=>{const k=p.querySelector('span'),v=p.textContent.slice(k?k.textContent.length:0).trim();return C.test(v)?(k?k.textContent.trim()+'：':'')+v:''}).filter(Boolean);if(C.test(bt))parts.unshift(bt);return sayFix(parts.join('，'))}
   let t=el.textContent;
   if(/^H[234]$/.test(el.tagName))t=t.replace(/^\s*\d+(\.\d+)*\.?\s*/,'').replace(/^[一二三四五六七八九十]+、/,'').replace(/[。：]?\s*$/,'。');
-  t=t.replace(/[A-Za-z\u00C0-\u024F\u0370-\u03FF\u1E00-\u1FFF\u0590-\u05FF]+/g,'').replace(/[（()）]/g,'');
-  t=t.replace(/開啟來源網頁/g,'').replace(/https?:\/\/\S+/g,'').replace(/[*＊]/g,'').replace(/\s+/g,' ').trim().replace(/^[，、：；,.;:\s]+/,'').replace(/([，、])\s*([，、：])/g,'$2');
+  t=sayFix(t.replace(/開啟來源網頁/g,'').replace(/\s+/g,' ').trim());
   if(el.classList.contains('label'))t=t.replace(/[《》]/g,'').replace(/[：:]?$/,'：');
-  if(el.tagName==='DT'){const dd=el.nextElementSibling;return t+'：'+(dd?dd.textContent.trim():'')}
+  if(el.tagName==='DT'){const dd=el.nextElementSibling;return sayFix(t+'：'+(dd?dd.textContent.trim():''))}
   return t;
 };
 const SAY_SEL='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap blockquote,.wrap .card';
@@ -4172,11 +4224,12 @@ const buildItems=(keepPlace)=>{
     if(el.classList.contains('meta')&&(el===book.querySelector('.wrap .meta')||el.textContent.includes('｜')))return false;
     if(el.closest('.card')&&el!==el.closest('.card'))return false;
     if(tts.skipRefs&&el.closest('.refs,#'+book.dataset.key+'-refs'))return false;
-    if(tts.skipRefs){const sec=el.closest('section');const h=sec&&sec.querySelector('h2');if(h&&/參考資料|資料來源|史料說明/.test(h.textContent))return false}
+    if(tts.skipRefs){const sec=el.closest('section');const h=sec&&sec.querySelector('h2');if(h&&/參考資料|資料來源|史料說明|史料補充/.test(h.textContent))return false}
     if(el.tagName==='H1')return false;
     if(el.tagName==='H2'){const sec=el.closest('section');if(sec&&![...sec.querySelectorAll('p,li,blockquote,.card')].some(x=>!x.closest('.facts,.toc')&&/[\u3400-\u9fff]/.test(x.textContent)))return false}
     if(/^H[34]$/.test(el.tagName))return false;  /* sub-headings are not read, only the chapter heading (H2) */
     if(el.classList.contains('label')){const n=el.nextElementSibling;if(n&&!/[\u3400-\u9fff]/.test(cleanSpeech(n)))return false}
+    if(el.tagName==='P'&&/[：:]\s*$/.test(el.textContent)&&el.textContent.trim().length<=12){const n=el.nextElementSibling;if(!n||!/[\u3400-\u9fff]/.test(cleanSpeech(n)))return false}  /* a heading like 希臘原文： whose text is not read */
     return /[\u3400-\u9fff]/.test(cleanSpeech(el));
   });
   if(keepPlace&&cur){const k=tts.items.indexOf(cur);tts.i=k>=0?k:Math.min(tts.i,tts.items.length-1)}
@@ -4436,7 +4489,7 @@ $('rSpeak').addEventListener('click',()=>{
   if(window.__recapSpeaking){synth.cancel();window.__recapSpeaking=false;$('rSpeak').textContent='朗讀提要';return}
   unlock();
   if(tts.playing)pause();
-  const parts=[];$('rBody').querySelectorAll('.rwhere,#rAiOut .rai,h3,p,li').forEach(e=>{const t=e.classList.contains('rai')?e.firstChild.textContent:e.textContent;if(t.trim())parts.push(...splitParts(t.trim()))});
+  const parts=[];$('rBody').querySelectorAll('.rwhere,#rAiOut .rai,h3,p,li').forEach(e=>{const t=e.classList.contains('rai')?e.firstChild.textContent:e.textContent;if(t.trim())parts.push(...splitParts(sayFix(t.trim())))});
   let k=0;window.__recapSpeaking=true;$('rSpeak').textContent='停止朗讀';
   const go=()=>{if(!window.__recapSpeaking)return;if(k>=parts.length){window.__recapSpeaking=false;$('rSpeak').textContent='朗讀提要';return}
     const u=new SpeechSynthesisUtterance(parts[k++]);u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;
