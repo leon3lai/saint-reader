@@ -4214,7 +4214,11 @@ const splitParts=t=>{
   }
   /* a lone closing mark or very short tail joins the sentence before it */
   const res=[];for(const x of out){if(res.length&&!/[\u3400-\u9fff0-9]/.test(x))res[res.length-1]+=x;else res.push(x)}
-  return res;
+  /* short sentences are spoken together, so the voice makes its own short pause at the full stop */
+  const joined=[];let acc='';
+  for(const x of res){if(acc&&(acc+x).length>MAXP){joined.push(acc);acc=x}else acc+=x}
+  if(acc.trim())joined.push(acc);
+  return joined;
 };
 const curItemCh=()=>{const el=tts.items[tts.i];return el?el.closest('section'):null};
 const status=()=>{
