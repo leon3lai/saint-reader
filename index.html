@@ -3617,7 +3617,6 @@ body.home .where{padding-left:10px}
 .sw2[aria-checked=true]{background:var(--green)}
 .sw2[aria-checked=true]::after{transform:translateX(20px)}
 .tnote{font-size:.8em;color:var(--soft);line-height:1.6;margin:10px 0 0}
-::highlight(tts-sent){background-color:rgba(184,140,60,.28);color:inherit}
 .wrap .speaking{background:var(--band);box-shadow:-8px 0 0 var(--band),8px 0 0 var(--band),-11px 0 0 var(--gold);border-radius:2px}
 body.playing .wrap p,body.playing .wrap li,body.playing .wrap h2,body.playing .wrap h3,body.playing .wrap h4,body.playing .wrap dd,body.playing .wrap blockquote,body.playing .wrap .card{cursor:pointer}
 body.playing .fabs{bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--ph,120px))}
@@ -4194,7 +4193,7 @@ const buildItems=(keepPlace)=>{
 };
 const MAXP=60;
 /* pauses between pieces (ms, at 1x speed; faster reading shortens them a little) */
-const GAP_SENT=300;   /* between sentences in one paragraph */
+const GAP_SENT=0;     /* between sentences in one paragraph (0 = next sentence is queued, no gap) */
 const GAP_PARA=700;   /* between paragraphs */
 const GAP_HEAD=1000;  /* after a chapter heading */
 const GAP_QUOTE=900;  /* before and after a scripture quote */
@@ -4255,7 +4254,6 @@ const keepReading=(el,sg,t)=>{
   followTo(el,frac,false);
 };
 const highlight=()=>{
-  try{if(window.CSS&&CSS.highlights)CSS.highlights.delete('tts-sent')}catch(e){}
   book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));
   const el=tts.items[tts.i];if(!el)return;
   const hl=el.tagName==='DT'?[el,el.nextElementSibling]:[el];hl.forEach(e=>e&&e.classList.add('speaking'));
@@ -4276,29 +4274,6 @@ const unlock=()=>{if(!A.dataset.ok){A.dataset.ok=1;A.src='data:audio/wav;base64,
 let errRun=0,heard=false,watch=0;
 const noSound=()=>{pause();player.classList.add('open');$('tMore').setAttribute('aria-expanded',true);setTimeout(setPh,300);$('tNow').textContent='沒有聽到聲音？請確認手機不是靜音，或改用 Safari、Chrome 打開本頁（LINE 可點右下角選單選「使用預設瀏覽器開啟」）。';$('tNow').style.whiteSpace='normal'};
 const markItem=el=>{highlight();status();const sec=el.closest('section'),h=sec&&sec.querySelector('h2');put('listen-'+book.dataset.key,sayKey(el)+'|'+(h?h.textContent.replace(/^[一二三四五六七八九十]+、/,''):''))};
-/* mark the sentence being read inside the highlighted paragraph (browsers with CSS highlights only) */
-const HL=window.CSS&&CSS.highlights&&window.Highlight?CSS.highlights:null;
-const isCJK=c=>/[\u3400-\u9fff\uf900-\ufaff]/.test(c);
-let sentEl=null,sentPos=0;
-const clearSent=()=>{if(HL)HL.delete('tts-sent');sentEl=null};
-const markSent=(el,part)=>{
-  if(!HL)return;
-  try{
-    if(!/^(P|LI|BLOCKQUOTE)$/.test(el.tagName)){clearSent();return}
-    sentEl=el;sentPos=0;for(let k=0;k<tts.pi;k++)sentPos+=[...(tts.parts[k]||'')].filter(isCJK).length;
-    const chars=[];const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
-    while(n=w.nextNode()){const v=n.nodeValue;for(let k=0;k<v.length;k++)if(isCJK(v[k]))chars.push([n,k])}
-    const want=[...part].filter(isCJK);if(!want.length){HL.delete('tts-sent');return}
-    const str=chars.map(([n,k])=>n.nodeValue[k]).join(''),key=want.join('');
-    let at=str.indexOf(key,sentPos);if(at<0)at=str.indexOf(key);if(at<0){HL.delete('tts-sent');return}
-    sentPos=at+key.length;
-    const a=chars[at],b=chars[at+key.length-1];
-    const r=document.createRange();r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]+1);
-    /* take in the punctuation right after the last character */
-    const tail=b[0].nodeValue.slice(b[1]+1).match(/^[。！？；，、：…」』”’）)!?;,:]*/)[0];if(tail)r.setEnd(b[0],b[1]+1+tail.length);
-    HL.set('tts-sent',new Highlight(r));
-  }catch(e){}
-};
 const speakPart=()=>{
   if(!tts.playing)return;
   if(tts.sleepAt&&Date.now()>=tts.sleepAt){pause();tts.sleepAt=0;segPick($('tSleep'),'s','0');$('tNow').textContent='定時已到，已停止朗讀';return}
@@ -4312,24 +4287,33 @@ const speakPart=()=>{
   if(!full){tts.i++;tts.pi=0;tts.off=0;speakPart();return}
   const off=Math.min(tts.off||0,full.length);const text=full.slice(off);
   if(!text.trim()){tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0}speakPart();return}
-  markSent(el,full);
-  const u=new SpeechSynthesisUtterance(text);tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;
-  u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;
-  u.rate=tts.rate;u.pitch=tts.pitch;
-  const gen=tts.gen;tts.keep=u;
+  const gen=tts.gen,pre=tts.pre;tts.pre=null;
+  /* the sentence after this one in the same paragraph */
+  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(GAP_SENT)later(GAP_SENT);else speakPart()};
   const later=d=>setTimeout(()=>{if(gen===tts.gen&&tts.playing)speakPart()},gapMs(d));
-  const next=()=>{if(gen!==tts.gen||!tts.playing)return;tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else later(GAP_SENT)};
-  u.onstart=()=>{heard=true;clearTimeout(watch);if(gen===tts.gen)tts.uStart=Date.now()};
-  u.onboundary=e=>{if(gen===tts.gen&&typeof e.charIndex==='number')tts.bound=e.charIndex};
-  u.onend=()=>{heard=true;errRun=0;clearTimeout(watch);next()};
-  u.onerror=e=>{
-    if(gen!==tts.gen)return;
-    if(e.error==='interrupted'||e.error==='canceled')return;
-    clearTimeout(watch);
-    if(e.error==='not-allowed'||++errRun>=3){errRun=0;noSound();return}
-    next();
+  const makeU=(t,i,pi)=>{
+    const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
+    v.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)v.voice=tts.voice;v.rate=tts.rate;v.pitch=tts.pitch;
+    v.onstart=()=>{heard=true;clearTimeout(watch);if(cur())tts.uStart=Date.now()};
+    v.onboundary=e=>{if(cur()&&typeof e.charIndex==='number')tts.bound=e.charIndex};
+    v.onend=()=>{heard=true;errRun=0;clearTimeout(watch);if(cur())nextSent()};
+    v.onerror=e=>{
+      if(gen!==tts.gen)return;
+      if(e.error==='interrupted'||e.error==='canceled')return;
+      if(tts.pre&&tts.pre.u===v){tts.pre.failed=true;return}
+      if(!cur())return;
+      clearTimeout(watch);
+      if(e.error==='not-allowed'||++errRun>=3){errRun=0;noSound();return}
+      nextSent();
+    };
+    return v;
   };
-  synth.speak(u);
+  let u;
+  tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;
+  if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
+  else{u=makeU(text,tts.i,tts.pi);tts.keep=u;synth.speak(u)}
+  /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
+  if(!GAP_SENT&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
   if(!heard){clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!heard&&!synth.speaking)noSound()},5000)}
 };
 const restartPart=(keep)=>{tts.off=keep===true?1:0;stopSpeech();setTimeout(speakPart,150)};
@@ -4358,7 +4342,7 @@ const startAt=(el)=>{buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.item
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
 const setPh=()=>root.style.setProperty('--ph',player.offsetHeight+'px');
 const openPlayer=()=>{tts.on=true;player.classList.add('on');document.body.classList.add('playing');setPh();status()};
-const closePlayer=()=>{pause();clearSent();tts.on=false;player.classList.remove('on','open');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
+const closePlayer=()=>{pause();tts.on=false;player.classList.remove('on','open');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
 const seekTo=el=>{buildItems();let k=tts.items.indexOf(el);if(k<0)k=Math.max(0,tts.items.findIndex(x=>!(x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));tts.i=k;tts.pi=0;tts.off=0;highlight();status()};
 const offerListen=()=>{const here=fromView(),s=(get('listen-'+book.dataset.key)||'').split('|'),el=s.length===2&&s[0]!==''?[...book.querySelectorAll(SAY_SEL)][+s[0]]:null;
   if(!el||Math.abs(el.getBoundingClientRect().top)<innerHeight){startAt(el||here);return}
