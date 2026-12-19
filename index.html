@@ -3619,7 +3619,9 @@ body.home .where{padding-left:10px}
 .tnote{font-size:.8em;color:var(--soft);line-height:1.6;margin:10px 0 0}
 .wrap .speaking{background:var(--band);box-shadow:-8px 0 0 var(--band),8px 0 0 var(--band),-11px 0 0 var(--gold);border-radius:2px}
 body.playing .wrap p,body.playing .wrap li,body.playing .wrap h2,body.playing .wrap h3,body.playing .wrap h4,body.playing .wrap dd,body.playing .wrap blockquote,body.playing .wrap .card{cursor:pointer}
-body.playing .fabs{bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--ph,120px))}
+body.playing .fabs,body.barshown .fabs{bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--ph,120px))}
+body.barshown .wrap{padding-bottom:calc(7em + var(--ph,120px))}
+body.barshown .toast,body.playing .toast{bottom:calc(max(18px,env(safe-area-inset-bottom)) + var(--ph,120px))}
 body.playing .wrap{padding-bottom:calc(7em + var(--ph,120px))}
 .startlisten{display:inline-flex;align-items:center;gap:8px;margin:1.1em auto 0;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--green);background:var(--bg);color:var(--green);font:inherit;font-family:"Noto Sans TC","PingFang TC",sans-serif;font-size:.9em;cursor:pointer}
 .startlisten{line-height:1;align-items:center}.startlisten svg{flex:none;display:block;margin:0;width:1.1em;height:1.1em}
@@ -3867,8 +3869,13 @@ setZ(z);setLh(get('lh')||'1.85');setPaper(get('paper')||'auto');
 const snipOf=el=>(el&&el.textContent||'').replace(/[^\u3400-\u9fffA-Za-z0-9]/g,'').slice(0,24);
 const findSnip=(list,sn,near)=>{if(!sn)return null;let best=-1;list.forEach((x,i)=>{if(snipOf(x)===sn&&(best<0||Math.abs(i-near)<Math.abs(best-near)))best=i});return best<0?null:list[best]};
 const chOf=el=>{const h=el&&el.closest('section')?.querySelector('h2');return h?h.textContent:''};
+const chName=t=>(t||'').replace(/^\s*[一二三四五六七八九十]+、/,'').trim();
+const chHead=name=>{const n=chName(name);if(!n||!book)return null;return [...book.querySelectorAll('section h2')].find(h=>chName(h.textContent)===n)||null};
+/* find a saved place: the same text first; if that text is gone, the start of the chapter with the same title; only then the old position */
+const placeOf=(list,p,ch)=>{if(!p)return null;const [pos,sn]=p.split('^');if(sn===undefined)return null;const old=list===readable?elOf0(pos):list[+pos];
+  return findSnip(list,sn,old?list.indexOf(old):0)||chHead(ch)||old||null};
 const posOf=el=>{const k=readable.indexOf(el);let j=k;while(j>=0&&!readable[j].dataset.nav)j--;return (j<0?'~'+k:readable[j].dataset.nav+'~'+(k-j))+'^'+snipOf(el)};
-const elOf=p=>{if(!p)return null;let sn='';[p,sn]=p.split('^');const old=elOf0(p);const hit=findSnip(readable,sn,old?readable.indexOf(old):0);return hit||old};
+const elOf=(p,ch)=>{if(!p)return null;return p.includes('^')?placeOf(readable,p,ch):elOf0(p)};
 const elOf0=p=>{if(!p)return null;if(/^\d+$/.test(p))return readable[+p]||null;const [id,n]=p.split('~');if(!id)return readable[+n]||null;const h=book.querySelector('[data-nav="'+id+'"]');if(!h)return null;const j=readable.indexOf(h);return j<0?null:readable[Math.min(readable.length-1,j+(+n||0))]};
 const posKey=()=>'pos-'+book.dataset.key;
 const update=()=>{
@@ -3896,7 +3903,7 @@ const update=()=>{
     if(sub&&links.get(sub.id))links.get(sub.id).classList.add('cur');
     let past=!!ch;dlist.querySelectorAll('.ch>a').forEach(a=>{if(ch&&a.dataset.to===ch.id)past=false;a.classList.toggle('done',past)});
   }
-  clearTimeout(saveT);const b=book;saveT=setTimeout(()=>{if(b!==book)return;const [el]=anchor();if(el&&pct>.02&&Date.now()-(window.__openAt||0)>2000)put(posKey(),posOf(el)+'|'+Math.round(pct*100)+'|'+$('whereCh').textContent)},400);
+  clearTimeout(saveT);const b=book;saveT=setTimeout(()=>{if(b!==book||tts.playing)return;const [el]=anchor();if(el&&pct>.02&&Date.now()-(window.__openAt||0)>2000)put(posKey(),posOf(el)+'|'+Math.round(pct*100)+'|'+$('whereCh').textContent)},400);
 };
 let tick=false;addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(()=>{tick=false;update()})}},{passive:true});
 addEventListener('resize',update);
@@ -3926,11 +3933,13 @@ const toast=$('toast');let toastT=0;
 const route=()=>{
   closeAll();toast.classList.remove('on');
   if(typeof closeFind==='function'){closeFind();if(tts.on)closePlayer()}
+  document.getElementById('player').classList.remove('on','open');document.body.classList.remove('barshown');
   const key=location.hash.slice(1),next=key?document.getElementById('book-'+key):null;
   document.querySelectorAll('.book').forEach(a=>a.hidden=a!==next);
   $('home').hidden=!!next;$('homeMain').hidden=!!next;
   book=next;curId=null;curCh='';if(window.__fillVoices)window.__fillVoices();
   document.body.classList.toggle('reading',!!book);document.body.classList.toggle('home',!book);
+  if(book)setTimeout(()=>{if(typeof showBar==='function')showBar()},0);
   if(book){
     dlist.innerHTML=book.querySelector('.navtpl').innerHTML;
     $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML.replace(/‹ 上一位聖人/g,'<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg><span>上一位</span>').replace(/下一位聖人 ›/g,'<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg><span>下一位</span>');
@@ -3956,11 +3965,11 @@ const route=()=>{
     const el=[...book.querySelectorAll(BLOCKS)][ph.ix];
     setTimeout(()=>openFind(ph.term,el),50);
   }else if(book){
-    const s=(get(posKey())||'').split('|'),el=s.length===3?elOf(s[0]):null;
+    const s=(get(posKey())||'').split('|'),el=s.length===3?elOf(s[0],s[2]):null;
     if(el){
       $('toastT').textContent='上次讀到「'+(chOf(el)||s[2])+'」（'+s[1]+'%）';$('tGo').textContent='繼續閱讀';$('tNo').textContent='從頭讀';$('tRecap').hidden=false;
       toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),20000);
-      $('tGo').onclick=()=>{toast.classList.remove('on');el.scrollIntoView({block:'start',behavior:glide})};
+      $('tGo').onclick=()=>{toast.classList.remove('on');window.__jumpTo=el;el.scrollIntoView({block:'start',behavior:glide})};
       $('tNo').onclick=()=>{toast.classList.remove('on');put(posKey(),'')};
       $('tRecap').onclick=()=>{toast.classList.remove('on');openRecap(el,true)};
       $('tX').onclick=()=>toast.classList.remove('on');
@@ -4282,7 +4291,10 @@ let unlocked=false;
 const unlock=()=>{if(!A.dataset.ok){A.dataset.ok=1;A.src='data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';A.play().catch(()=>{})}if(unlocked||!synth)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.rate=2;synth.speak(u);unlocked=true}catch(e){}};
 let errRun=0,heard=false,watch=0;
 const noSound=()=>{pause();player.classList.add('open');$('tMore').setAttribute('aria-expanded',true);setTimeout(setPh,300);$('tNow').textContent='沒有聽到聲音？請確認手機不是靜音，或改用 Safari、Chrome 打開本頁（LINE 可點右下角選單選「使用預設瀏覽器開啟」）。';$('tNow').style.whiteSpace='normal'};
-const markItem=el=>{highlight();status();const sec=el.closest('section'),h=sec&&sec.querySelector('h2');put('listen-'+book.dataset.key,sayKey(el)+'^'+snipOf(el)+'|'+(h?h.textContent.replace(/^[一二三四五六七八九十]+、/,''):''))};
+const markItem=el=>{highlight();status();const sec=el.closest('section'),h=sec&&sec.querySelector('h2');
+  {const r=readable.includes(el)?el:readable.find(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));
+   if(r){const pct=Math.round(Math.min(1,(el.getBoundingClientRect().top+scrollY)/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100);put(posKey(),posOf(r)+'|'+Math.max(1,pct)+'|'+(h?h.textContent:''))}}
+  put('listen-'+book.dataset.key,sayKey(el)+'^'+snipOf(el)+'|'+(h?h.textContent.replace(/^[一二三四五六七八九十]+、/,''):''))};
 const speakPart=()=>{
   if(!tts.playing)return;
   if(tts.sleepAt&&Date.now()>=tts.sleepAt){pause();tts.sleepAt=0;segPick($('tSleep'),'s','0');$('tNow').textContent='定時已到，已停止朗讀';return}
@@ -4350,16 +4362,22 @@ const pause=()=>{tts.playing=false;stopSpeech();status();ms()};
 const startAt=(el)=>{buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
 const setPh=()=>root.style.setProperty('--ph',player.offsetHeight+'px');
+/* the player bar shows as soon as a book opens; reading aloud starts only when a button on it is pressed */
+const showBar=()=>{if(!book||tts.on)return;player.classList.add('on');document.body.classList.add('barshown');setPh();status()};
 const openPlayer=()=>{tts.on=true;player.classList.add('on');document.body.classList.add('playing');setPh();status()};
-const closePlayer=()=>{pause();tts.on=false;player.classList.remove('on','open');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
+const closePlayer=()=>{pause();tts.on=false;player.classList.remove('on','open');document.body.classList.remove('barshown');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
 const seekTo=el=>{buildItems();let k=tts.items.indexOf(el);if(k<0)k=Math.max(0,tts.items.findIndex(x=>!(x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));tts.i=k;tts.pi=0;tts.off=0;highlight();status()};
 const offerListen=()=>{const here=fromView(),s=(get('listen-'+book.dataset.key)||'').split('|');let el=null;
-  if(s.length===2&&s[0]!==''){const all=[...book.querySelectorAll(SAY_SEL)],[n,sn]=s[0].split('^');el=findSnip(all,sn,+n)||all[+n]||null;if(el&&chOf(el))s[1]=chOf(el).replace(/^[一二三四五六七八九十]+、/,'')}
+  if(s.length===2&&s[0]!==''){const all=[...book.querySelectorAll(SAY_SEL)];el=s[0].includes('^')?placeOf(all,s[0],s[1]):(all[+s[0]]||null);if(el&&chOf(el))s[1]=chOf(el).replace(/^[一二三四五六七八九十]+、/,'')}
   if(!el||Math.abs(el.getBoundingClientRect().top)<innerHeight){startAt(el||here);return}
   seekTo(here);$('toastT').textContent='上次聽到「'+s[1]+'」';$('tGo').textContent='繼續上次';$('tNo').textContent='從這裡聽';$('tRecap').hidden=true;
   toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),20000);
   $('tGo').onclick=()=>{toast.classList.remove('on');startAt(el)};$('tNo').onclick=()=>{toast.classList.remove('on');startAt(here)};$('tX').onclick=()=>toast.classList.remove('on')};
 $('openTts').addEventListener('click',()=>{if(!book)return;unlock();closeAll();if(!tts.on){openPlayer();offerListen()}else if(tts.playing)pause();else play()});
+/* first press on the shown bar: start the voice reader from where the reader is */
+player.addEventListener('click',e=>{if(tts.on||!book)return;const b=e.target.closest('#tPlay,#tBack,#tFwd');if(!b)return;unlock();closeAll();openPlayer();
+  const j=window.__jumpTo,jr=j&&j.getBoundingClientRect(),here=j&&jr.bottom>0&&jr.top<innerHeight*.6?j:fromView();window.__jumpTo=null;
+  if(b.id==='tPlay'){e.stopPropagation();startAt(here)}else seekTo(here)},true);
 $('tPlay').addEventListener('click',()=>{unlock();if(tts.playing)pause();else{if(!tts.items.length){startAt(fromView());return}play()}});
 $('tBack').addEventListener('click',()=>{followOn();if(!tts.items.length)buildItems();tts.i=Math.max(0,tts.i-(tts.pi>0?0:1));tts.pi=0;if(tts.playing)restartPart();else{highlight();status()}});
 $('tFwd').addEventListener('click',()=>{followOn();if(!tts.items.length)buildItems();tts.i=Math.min(tts.items.length-1,tts.i+1);tts.pi=0;if(tts.playing)restartPart();else{highlight();status()}});
