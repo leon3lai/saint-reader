@@ -4152,6 +4152,25 @@ setRate(tts.rate);setPitch(tts.pitch);segPick($('tSleep'),'s','0');
 $('tSleep').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;segPick($('tSleep'),'s',b.dataset.s);
   tts.sleepCh=b.dataset.s==='ch';tts.sleepAt=(!tts.sleepCh&&+b.dataset.s)?Date.now()+b.dataset.s*60000:0;tts.startCh=tts.sleepCh?curItemCh():null;status()});
 
+/* words the voice tends to misread: each is spoken with a same-sounding stand-in (the page itself is unchanged).
+   To add one, put  '詞':'同音字',  on a line below. */
+const SAY_WORDS={
+  '朝聖':'潮聖','朝拜':'潮拜',            /* cháo，不念 zhāo */
+  '還願':'環願',                          /* huán */
+  '省察':'醒察',                          /* xǐng */
+  '調停':'條停',                          /* tiáo */
+  '沒收':'莫收',                          /* mò */
+  '處死':'楚死','處決':'楚決','處罰':'楚罰','判處':'判楚','處境':'楚境',  /* chǔ */
+  '傳記':'撰記',                          /* zhuàn */
+  '看守':'刊守',                          /* kān */
+  '不禁':'不今',                          /* jīn */
+  '將領':'匠領',                          /* jiàng */
+  '率軍':'帥軍',                          /* shuài */
+  '長上':'掌上',                          /* zhǎng，修會的長上 */
+  '喜好':'喜耗',                          /* hào */
+  '重創':'眾瘡',                          /* zhòng chuāng */
+};
+const sayWordsRe=new RegExp(Object.keys(SAY_WORDS).sort((x,y)=>y.length-x.length).join('|'),'g');
 /* how text is spoken: numbers, years, scripture references, symbols and foreign words are turned into words the voice reads naturally (the page itself is unchanged) */
 const sayFix=(()=>{
   const HAN=/[\u3400-\u9fff]/,D='零一二三四五六七八九';
@@ -4200,6 +4219,7 @@ const sayFix=(()=>{
       .replace(/[，、]+(?=[，、。：；！？」』》）])/g,'').replace(/([「『《：；])[，、]+/g,'$1').replace(/[：；]+(?=[。！？])/g,'').replace(/，{2,}/g,'，')
       .replace(/^[\s，、：；。]+/,'').replace(/[，、]+$/,'').replace(/\s{2,}/g,' ').trim();
     t=t.replace(/([！？])[。．]+/g,'$1');
+    t=t.replace(sayWordsRe,m=>SAY_WORDS[m]);
     if(hadF&&/^[\u3400-\u9fff]{0,6}[：:]?$/.test(t))return '';
     return t;
   };
