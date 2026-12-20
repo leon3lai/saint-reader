@@ -4264,7 +4264,7 @@ const GAP_HEAD=500;   /* after a chapter heading */
 const GAP_QUOTE=300;  /* before and after a scripture quote */
 const GAP_NAME=150;   /* after a Chinese personal name followed by its English name */
 const gapMs=ms=>ms;
-const endsName=t=>/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）\s*$/.test(t);
+const endsName=t=>/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）[，、：:,]?\s*$/.test(t);
 const splitParts=t=>{
   /* one sentence per piece; split after Chinese personal names followed by English names */
   const out=[],nameRe=/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）/g;
