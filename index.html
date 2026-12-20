@@ -4262,26 +4262,37 @@ const GAP_SENT=0;     /* between sentences in one paragraph (0 = next sentence i
 const GAP_PARA=200;   /* between paragraphs */
 const GAP_HEAD=500;   /* after a chapter heading */
 const GAP_QUOTE=300;  /* before and after a scripture quote */
+const GAP_NAME=150;   /* after a Chinese personal name followed by its English name */
 const gapMs=ms=>ms;
+const endsName=t=>/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）\s*$/.test(t);
 const splitParts=t=>{
-  /* one sentence per piece; a sentence that is too long is cut at commas */
-  const out=[];
-  for(const s of (t.match(/[^。！？；!?;…\n]+[。！？；!?;…」』”’）)]*|[。！？；!?;…」』”’）)]+/g)||[])){
-    if(!s.trim())continue;
-    if(s.length<=MAXP){out.push(s);continue}
-    let buf='';
-    for(let c of (s.match(/[^，、：:,]+[，、：:,]*|[，、：:,]+/g)||[s])){
-      if((buf+c).length>MAXP&&buf){out.push(buf);buf=''}
-      while(c.length>MAXP&&!buf){out.push(c.slice(0,MAXP));c=c.slice(MAXP)}
-      buf+=c;
+  /* one sentence per piece; split after Chinese personal names followed by English names */
+  const out=[],nameRe=/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）/g;
+  for(const sentence of (t.match(/[^。！？；!?;…\n]+[。！？；!?;…」』”’）)]*|[。！？；!?;…」』”’）)]+/g)||[])){
+    if(!sentence.trim())continue;
+    const segments=[];let last=0;
+    for(const m of sentence.matchAll(nameRe)){const end=m.index+m[0].length;segments.push(sentence.slice(last,end));last=end}
+    segments.push(sentence.slice(last));
+    for(const part of segments){
+      if(!part)continue;
+      if(part.length<=MAXP){out.push(part);continue}
+      let buf='';
+      for(let c of (part.match(/[^，、：:,]+[，、：:,]*|[，、：:,]+/g)||[part])){
+        if((buf+c).length>MAXP&&buf){out.push(buf);buf=''}
+        while(c.length>MAXP&&!buf){out.push(c.slice(0,MAXP));c=c.slice(MAXP)}
+        buf+=c;
+      }
+      if(buf.trim())out.push(buf);
     }
-    if(buf.trim())out.push(buf);
   }
   /* a lone closing mark or very short tail joins the sentence before it */
   const res=[];for(const x of out){if(res.length&&!/[\u3400-\u9fff0-9]/.test(x))res[res.length-1]+=x;else res.push(x)}
-  /* short sentences are spoken together, so the voice makes its own short pause at the full stop */
+  /* short sentences are spoken together, but preserve a pause after an English personal-name gloss */
   const joined=[];let acc='';
-  for(const x of res){if(acc&&(acc+x).length>MAXP){joined.push(acc);acc=x}else acc+=x}
+  for(const x of res){
+    if(acc&&(acc+x).length>MAXP){joined.push(acc);acc=x}else acc+=x;
+    if(endsName(x)){if(acc.trim())joined.push(acc);acc=''}
+  }
   if(acc.trim())joined.push(acc);
   return joined;
 };
@@ -4361,7 +4372,7 @@ const speakPart=()=>{
   if(!text.trim()){tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0}speakPart();return}
   const gen=tts.gen,pre=tts.pre;tts.pre=null;
   /* the sentence after this one in the same paragraph */
-  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(GAP_SENT)later(GAP_SENT);else speakPart()};
+  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
   const later=d=>setTimeout(()=>{if(gen===tts.gen&&tts.playing)speakPart()},gapMs(d));
   const makeU=(t,i,pi)=>{
     const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
@@ -4385,7 +4396,7 @@ const speakPart=()=>{
   if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
   else{u=makeU(text,tts.i,tts.pi);tts.keep=u;synth.speak(u)}
   /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
-  if(!GAP_SENT&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
+  if(!GAP_SENT&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
   if(!heard){clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!heard&&!synth.speaking)noSound()},5000)}
 };
 const restartPart=(keep)=>{tts.off=keep===true?1:0;stopSpeech();setTimeout(speakPart,150)};
