@@ -4258,9 +4258,9 @@ const buildItems=(keepPlace)=>{
 };
 const MAXP=60;
 /* pauses between pieces (ms) */
-const GAP_SENT=0;     /* between sentences in one paragraph (0 = next sentence is queued, no gap) */
+const GAP_SENT=180;   /* between sentences in one paragraph */
 const GAP_PARA=200;   /* between paragraphs */
-const GAP_HEAD=500;   /* after a chapter heading */
+const GAP_HEAD=900;   /* after a chapter heading */
 const GAP_QUOTE=300;  /* before and after a scripture quote */
 const gapMs=ms=>ms;
 const splitParts=t=>{
