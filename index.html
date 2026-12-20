@@ -4110,21 +4110,35 @@ const tts={on:false,playing:false,items:[],i:0,parts:[],pi:0,voice:null,rate:(+g
   follow:get('tts-follow')!=='0',heads:false,skipRefs:get('tts-skiprefs')!=='0',sleepAt:0,sleepCh:false,startCh:null,gen:0,keep:null};
 /* only Taiwanese Mandarin voices; other Chinese voices are offered only when the phone has no Taiwanese one */
 const isTW=v=>/(zh|cmn)[-_](Hant[-_])?TW/i.test(v.lang);
-const voicesZh=()=>synth?synth.getVoices().filter(v=>/^(zh|cmn)/i.test(v.lang)):[];
+const voicesZh=()=>synth?synth.getVoices().filter(v=>/^(zh|cmn|yue)([-_]|$)/i.test(v.lang)):[];
 const fillVoices=()=>{
-  const sel=$('tVoice'),all=voicesZh();
-  let vs=all.filter(isTW);const fallback=!vs.length&&all.length>0;
-  if(fallback)vs=all.filter(v=>!/HK|yue/i.test(v.lang));
+  const sel=$('tVoice'),vs=voicesZh();
   const raw=v=>/^[a-z]{2,3}[-_]/i.test(v.name);
-  const rank=v=>(/enhanced|premium|加強|高品質|neural|natural/i.test(v.name)?0:1)+(raw(v)?2:0)+(v.localService===false?.5:0);
-  vs.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
-  {const seen=new Set();vs=vs.filter(v=>{const k=v.name.trim().toLowerCase()+'|'+v.lang;if(seen.has(k))return false;seen.add(k);return true})}
-  let rn=0;const lab=v=>raw(v)?'台灣國語聲音 '+(++rn):v.name.replace(/\s*[\(（][^)）]*(Taiwan|台灣|臺灣|Chinese|中文)[^)）]*[\)）]\s*/gi,' ').replace(/^(Microsoft|Google)\s*/i,'').trim()+(fallback?'（'+(/CN/i.test(v.lang)?'大陸口音':v.lang)+'）':'');
+  const region=v=>{
+    const l=(v.lang||'').replace(/_/g,'-').toLowerCase();
+    if(/^yue/.test(l))return '粵語（香港）';
+    if(/-tw$/.test(l))return '台灣';
+    if(/-cn$/.test(l))return '中國大陸';
+    if(/-hk$/.test(l))return '香港';
+    if(/-sg$/.test(l))return '新加坡';
+    if(/-mo$/.test(l))return '澳門';
+    return v.lang||'中文';
+  };
+  const regionRank=v=>/TW/i.test(v.lang)?0:/CN/i.test(v.lang)?1:/HK|yue/i.test(v.lang)?2:/SG/i.test(v.lang)?3:4;
+  const qualityRank=v=>(/enhanced|premium|加強|高品質|neural|natural/i.test(v.name)?0:1)+(raw(v)?2:0)+(v.localService===false?.5:0);
+  vs.sort((a,b)=>regionRank(a)-regionRank(b)||qualityRank(a)-qualityRank(b)||a.name.localeCompare(b.name));
+  {const seen=new Set();for(let i=vs.length-1;i>=0;i--){const k=vs[i].name.trim().toLowerCase()+'|'+vs[i].lang;if(seen.has(k))vs.splice(i,1);else seen.add(k)}}
+  const counts={};const lab=v=>{
+    const r=region(v);
+    if(raw(v)){counts[r]=(counts[r]||0)+1;return r+'語音 '+counts[r]}
+    const name=v.name.replace(/\s*[\(（][^)）]*(Taiwan|台灣|臺灣|Chinese|中文)[^)）]*[\)）]\s*/gi,' ').replace(/^(Microsoft|Google)\s*/i,'').trim();
+    return name+'（'+r+'）';
+  };
   sel.innerHTML=(vs.length?vs.map((v,k)=>'<option value="'+k+'">'+esc(lab(v))+'</option>').join(''):'<option>這台手機沒有中文聲音</option>');
   const saved=get('tts-voice');let k=vs.findIndex(v=>v.voiceURI===saved||v.name===saved);if(k<0)k=0;
   tts.voice=vs[k]||null;sel._vs=vs;sel._k=k;
   sel.value=String(k);
-  $('tVoiceNote').textContent=fallback?'這台手機沒有台灣國語的聲音，暫時用其他中文聲音代替。':'';
+  $('tVoiceNote').textContent='顯示此瀏覽器提供的所有中文語音；實際可用項目依手機與瀏覽器而異。';
 };
 window.__fillVoices=fillVoices;
 fillVoices();
