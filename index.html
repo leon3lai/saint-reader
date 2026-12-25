@@ -4238,7 +4238,7 @@ const sayFix=(()=>{
   const cn4=n=>{if(n<10)return D[n];if(n<20)return '十'+(n%10?D[n%10]:'');const u=['千','百','十',''];let s='',z=false,st=false;
     String(n).padStart(4,'0').split('').forEach((c,i)=>{const d=+c;if(!d){if(st)z=true;return}if(z){s+='零';z=false}s+=D[d]+u[i];st=true});return s};
   const cn=n=>n<1e4?cn4(n):cn4(Math.floor(n/1e4))+'萬'+(n%1e4?(n%1e4<1000?'零':'')+cn4(n%1e4):'');
-  const yr=s=>s.split('').map(c=>D[+c]).join('');
+  const yr=s=>cn(+s); /* 年份以完整數量讀法呈現：1000年讀作一千年，931年讀作九百三十一年 */
   const BK={'瑪':'瑪竇福音','谷':'馬爾谷福音','路':'路加福音','若':'若望福音','宗':'宗徒大事錄','羅':'羅馬書','格前':'格林多前書','格後':'格林多後書','迦':'迦拉達書','弗':'厄弗所書','斐':'斐理伯書','哥':'哥羅森書','得前':'得撒洛尼前書','弟前':'弟茂德前書','弟後':'弟茂德後書','希':'希伯來書','雅':'雅各伯書','伯前':'伯多祿前書','若一':'若望一書','默':'若望默示錄','詠':'聖詠','箴':'箴言','依':'依撒意亞','耶':'耶肋米亞','創':'創世紀','出':'出谷紀','智':'智慧篇','德':'德訓篇','約':'約伯傳'};
   const DASH='[－–—~～\\-]';
   return t=>{
@@ -4286,7 +4286,7 @@ window.__sayFix=sayFix;
 /* what is read: the text blocks of the book in order */
 const cleanSpeech=(el)=>{
   if(el.classList.contains('card')){const C=/[\u3400-\u9fff]/,b=el.querySelector('b'),bt=b?b.textContent.trim():'';const parts=[...el.querySelectorAll('p')].map(p=>{const k=p.querySelector('span'),v=p.textContent.slice(k?k.textContent.length:0).trim();return C.test(v)?(k?k.textContent.trim()+'：':'')+v:''}).filter(Boolean);if(C.test(bt))parts.unshift(bt);return sayFix(parts.join('，'))}
-  let t=el.textContent;
+  let t=el.dataset.say||el.textContent; /* data-say 只供語音使用，畫面仍顯示原文 */
   if(/^H[234]$/.test(el.tagName))t=t.replace(/^\s*\d+(\.\d+)*\.?\s*/,'').replace(/^[一二三四五六七八九十]+、/,'').replace(/[。：]?\s*$/,'。');
   t=sayFix(t.replace(/開啟來源網頁/g,'').replace(/\s+/g,' ').trim());
   if(el.classList.contains('label'))t=t.replace(/[《》]/g,'').replace(/[：:]?$/,'：');
