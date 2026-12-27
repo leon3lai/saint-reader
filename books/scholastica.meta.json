@@ -1,0 +1,35 @@
+{
+  "slug": "scholastica",
+  "name": "聖女斯高拉諦加",
+  "english": "Saint Scholastica",
+  "coverLines": [
+    "約480－約543年",
+    "童貞・修女",
+    "女性本篤會修道生活的先驅"
+  ],
+  "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M10 34c8 0 14-4 18-10 3-5 8-8 14-8 4 0 7 2 9 4l6 1-5 4c0 12-10 22-24 22-8 0-14-4-18-13z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"></path><path d=\"M24 30c4 6 10 8 18 6\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path><circle cx=\"46\" cy=\"21\" r=\"1.4\" fill=\"#B79A70\"></circle><path d=\"M8 56c8-3 40-3 48 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"></path></svg>",
+  "listed": true,
+  "navHtml": "<a class=\"bn prev\" href=\"#lucy\"><small>‹ 上一位聖人</small><b>聖女路濟亞</b></a><a class=\"bn next\" href=\"#dorothea\"><small>下一位聖人 ›</small><b>聖女多羅德</b></a>",
+  "recap": {
+    "scholastica-c1": "斯高拉諦加（聖思嘉）約480年生於義大利諾爾恰，是聖本篤的胞妹，童貞、修女，紀念日是2月10日；主要史料是聖額我略《對話錄》第二卷。",
+    "scholastica-c2": "她出身富裕家庭，母親早逝，父親送兄妹到羅馬求學。她自幼奉獻給天主，父親雖然不捨仍接受她的選擇；她後來在嘉西諾山附近的皮烏馬羅拉帶領女性修道團體，重視祈禱與靜默。",
+    "scholastica-c3": "兄妹每年相聚一次。最後一次相聚時，她請兄長留下過夜繼續談論天主，聖本篤因修院紀律拒絕；她伏首祈禱，晴空驟降暴雨，聖本篤無法離開，兩人徹夜長談。聖額我略總結：她愛得更多，所以能做得更多。",
+    "scholastica-c4": "三天後，聖本篤在神視中看見妹妹的靈魂化作白鴿升天，便把她安葬在自己預備的墓穴中；聖本篤約547年離世，兄妹同葬在嘉西諾山。",
+    "scholastica-c5": "她被視為女性本篤會修道生活的先驅，紀念日為2月10日；聖像中常以本篤會會衣與白鴿表現她。",
+    "scholastica-c6": "聖額我略引用《若望一書》4:8「天主是愛」解釋她的奇蹟，並以聖保祿三次祈求的經歷（格林多後書12:8–9）作比較。",
+    "scholastica-c7": "她的故事呈現愛德與紀律：紀律為了愛天主而存在，她以祈禱把一切交託給天主。"
+  },
+  "sayOverrides": {},
+  "card": {
+    "description": "聖本篤的胞妹，以祈禱求得暴風雨，留下「愛得更多，所以能做得更多」的見證。",
+    "lifeAndFeast": "約480－約543年・紀念日 2月10日",
+    "tags": [
+      "女聖人",
+      "修道者",
+      "童貞",
+      "中世紀",
+      "歐洲"
+    ],
+    "meta": "聖女斯高拉諦加 Saint Scholastica 聖本篤的胞妹，以祈禱求得暴風雨，留下「愛得更多，所以能做得更多」的見證。 約480－約543年 童貞・修女 女性本篤會修道生活的先驅 女聖人 修道者 童貞 中世紀 歐洲 2月10日"
+  }
+}

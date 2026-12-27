@@ -1,0 +1,1 @@
+{"name":"saint-reader-build","private":true,"version":"1.0.0","type":"module","scripts":{"test":"node --test tests/*.test.mjs","validate":"node scripts/validate.mjs","test:browser":"node tests/browser.mjs","render":"node scripts/render-book.mjs"},"devDependencies":{"markdown-it":"15.2.2","playwright-core":"1.66.1"}}

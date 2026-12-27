@@ -1,0 +1,27 @@
+{
+  "slug": "lucy",
+  "name": "聖女路濟亞",
+  "english": "Saint Lucy of Syracuse",
+  "coverLines": [
+    "約三世紀末－304年",
+    "童貞・殉道者",
+    "西西里島敘拉古的殉道聖女"
+  ],
+  "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 6c-6 8-10 12-10 19a10 10 0 0 0 20 0c0-7-4-11-10-19z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"></path><path d=\"M32 24c-2 3-3 5-3 7a3 3 0 0 0 6 0c0-2-1-4-3-7z\" fill=\"#c8606a\"></path><path d=\"M22 40h20l-3 14H25z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"></path><path d=\"M8 22l5 3M56 22l-5 3M6 36h6M52 36h6\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"></path></svg>",
+  "listed": true,
+  "navHtml": "<a class=\"bn prev\" href=\"#adelaide\"><small>‹ 上一位聖人</small><b>聖女阿德萊德</b></a><a class=\"bn next\" href=\"#scholastica\"><small>下一位聖人 ›</small><b>聖女斯高拉諦加</b></a>",
+  "recap": {},
+  "sayOverrides": {},
+  "card": {
+    "description": "西西里島敘拉古的童貞殉道者，她的名字與「光」相連，後世在西方教會廣受敬禮。",
+    "lifeAndFeast": "約三世紀末－304年・紀念日 12月13日",
+    "tags": [
+      "女聖人",
+      "殉道者",
+      "童貞",
+      "古代教會",
+      "歐洲"
+    ],
+    "meta": "聖女路濟亞 Saint Lucy of Syracuse 西西里島敘拉古的童貞殉道者，她的名字與「光」相連，後世在西方教會廣受敬禮。 約三世紀末－304年 童貞・殉道者 西西里島敘拉古的殉道聖女 女聖人 殉道者 童貞 古代教會 歐洲 12月13日"
+  }
+}

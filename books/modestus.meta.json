@@ -1,0 +1,23 @@
+{
+  "slug": "modestus",
+  "name": "聖莫德斯都",
+  "english": "Saint Modestus of Jerusalem",
+  "coverLines": [
+    "在戰火之後重建耶路撒冷的牧者",
+    "七世紀初耶路撒冷教會的重要牧者",
+    "紀念日：12月17日"
+  ],
+  "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 8v48M20 22h24\" stroke=\"#B79A70\" stroke-width=\"3\" stroke-linecap=\"round\"></path><circle cx=\"32\" cy=\"22\" r=\"13\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"1.4\" opacity=\".6\"></circle></svg>",
+  "listed": false,
+  "navHtml": "<span class=\"bn none\"></span><span class=\"bn none\"></span>",
+  "recap": {
+    "modestus-c1": "莫德斯都是七世紀初耶路撒冷教會的重要牧者。早年事蹟多見於後世傳記，較可靠的是他後來成為伯利恆附近聖德敖多修院的院長。",
+    "modestus-c2": "614年波斯軍攻陷耶路撒冷，宗主教匝加利亞被擄，真十字架遺物也落入波斯手中。斯特拉提吉烏斯記下這場災難，莫德斯都則以代理人的身分承擔宗主教區的治理。",
+    "modestus-c3": "戰火過後，莫德斯都寫信給亞美尼亞宗主教科米塔斯求援，說明城內許多教堂已修復並重新用於敬禮，但工程尚未完成。同時代的修士安提阿古斯稱許他修復聖所。",
+    "modestus-c4": "修復並不等於回到災難以前。文字史料描寫的破壞十分強烈，考古證據卻顯示程度不一。莫德斯都的貢獻，是讓教堂重新開放、禮儀得以舉行、朝聖者仍能來到聖城。",
+    "modestus-c5": "希拉克略收復真十字架後，莫德斯都由代理治理者轉為正式宗主教。就任的年份在研究中仍有不同看法，但這個職位反映了他多年的治理與修復工作。",
+    "modestus-c6": "莫德斯都的卒年有634年與630、631年等說法，後世版本的死亡敘述也不一致。《羅馬殉道錄》在12月17日紀念他，把他記為在危難中恢復聖地敬禮生活的牧者。"
+  },
+  "sayOverrides": {},
+  "card": null
+}

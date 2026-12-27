@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {validSlug} from './render-book.mjs';
+const root=path.resolve(import.meta.dirname,'..');
+const catalog=JSON.parse(fs.readFileSync(path.join(root,'catalog.json'),'utf8'));
+const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.equal(catalog.version,1);assert.ok(catalog.books.length);
+assert.ok(!/<main\s+class="book"/.test(index),'index must not contain biography bodies');
+assert.ok(index.includes('assets/reader.js')&&index.includes('assets/reader.css'));
+const seen=new Set(),warnings=[];
+for(const b of catalog.books){
+ assert.ok(validSlug(b.slug)&&!seen.has(b.slug),b.slug);seen.add(b.slug);
+ assert.equal(b.fragment,'books/'+b.slug+'.html');assert.equal(!!b.cardHtml,!!b.listed);
+ const f=fs.readFileSync(path.join(root,b.fragment),'utf8'),meta=JSON.parse(fs.readFileSync(path.join(root,'books',b.slug+'.meta.json'),'utf8'));
+ assert.equal(meta.slug,b.slug);assert.equal(meta.listed,b.listed);
+ assert.ok(f.startsWith('<main class="book" id="book-'+b.slug+'"'),b.slug);
+ assert.ok(f.trimEnd().endsWith('</main>'),b.slug);
+ assert.equal((f.match(/<main class="book"/g)||[]).length,1,b.slug);
+ const ids=new Set([...f.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
+ const links=[...f.matchAll(/\bdata-to="([^"]+)"/g)].map(m=>m[1]);
+ for(const id of links)assert.ok(ids.has(id),'broken TOC '+b.slug+' '+id);
+ assert.ok(/<template class="navtpl">[\s\S]*?<\/template>/.test(f),'missing navtpl '+b.slug);
+ const recap=f.match(/<script type="application\/json" class="recapdata">([\s\S]*?)<\/script>/);
+ assert.ok(recap,'missing recap '+b.slug);const data=JSON.parse(recap[1]);
+ for(const k of Object.keys(data))assert.ok(ids.has(k),'orphan recap '+k);
+ if(!Object.keys(data).length)warnings.push('既有前情提要尚空：'+b.slug+'（原貌保留，另行補寫）');
+ const redirect=fs.readFileSync(path.join(root,b.slug,'index.html'),'utf8');
+ assert.ok(redirect.includes('../?b='+b.slug),'old direct URL '+b.slug);
+}
+console.log(JSON.stringify({books:catalog.books.length,listed:catalog.books.filter(b=>b.listed).length,indexChars:index.length,warnings},null,2));
