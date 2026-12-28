@@ -4245,7 +4245,23 @@ const GAP_QUOTE=300;  /* before and after a scripture quote */
 const GAP_NAME=150;   /* after a Chinese personal name followed by its English name */
 const gapMs=ms=>ms;
 const endsName=t=>/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）[，、：:,。！？；!?;…」』”’)]*\s*$/.test(t);
+/* Pause after spoken chapter and verse numbers, including verse ranges.
+   Split before short sentences are joined and never queue across this boundary. */
+const GAP_SCRIPTURE=500;
+const scriptureEnd=/第?[零〇一二兩三四五六七八九十百千]+章第?[零〇一二兩三四五六七八九十百千]+(?:[到至][零〇一二兩三四五六七八九十百千]+)?節[，、：:,。！？；!?;…」』”’）)]*\s*/;
+const endsScripture=new RegExp(scriptureEnd.source+'$');
 const splitParts=t=>{
+  const parts=[];
+  let start=0;
+  for(const match of t.matchAll(new RegExp(scriptureEnd.source,'g'))){
+    const end=match.index+match[0].length;
+    parts.push(...splitSpeechBlock(t.slice(start,end)));
+    start=end;
+  }
+  if(start<t.length)parts.push(...splitSpeechBlock(t.slice(start)));
+  return parts;
+};
+const splitSpeechBlock=t=>{
   /* one sentence per piece; split after Chinese personal names followed by English names */
   const out=[],nameRe=/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）/g;
   for(const sentence of (t.match(/[^。！？；!?;…\n]+[。！？；!?;…」』”’）)]*|[。！？；!?;…」』”’）)]+/g)||[])){
@@ -4352,7 +4368,7 @@ const speakPart=()=>{
   if(!text.trim()){tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0}speakPart();return}
   const gen=tts.gen,pre=tts.pre;tts.pre=null;
   /* the sentence after this one in the same paragraph */
-  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
+  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(endsScripture.test(prev)?GAP_SCRIPTURE:h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsScripture.test(prev))later(GAP_SCRIPTURE);else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
   const later=d=>setTimeout(()=>{if(gen===tts.gen&&tts.playing)speakPart()},gapMs(d));
   const makeU=(t,i,pi)=>{
     const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
@@ -4376,7 +4392,7 @@ const speakPart=()=>{
   if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
   else{u=makeU(text,tts.i,tts.pi);tts.keep=u;synth.speak(u)}
   /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
-  if(!GAP_SENT&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
+  if(!GAP_SENT&&!endsScripture.test(tts.parts[tts.pi])&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
   if(!heard){clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!heard&&!synth.speaking)noSound()},5000)}
 };
 const restartPart=(keep)=>{tts.off=keep===true?1:0;stopSpeech();setTimeout(speakPart,150)};
@@ -4506,7 +4522,11 @@ $('rSpeak').addEventListener('click',()=>{
   let k=0;window.__recapSpeaking=true;$('rSpeak').textContent='停止朗讀';
   const go=()=>{if(!window.__recapSpeaking)return;if(k>=parts.length){window.__recapSpeaking=false;$('rSpeak').textContent='朗讀提要';return}
     const u=new SpeechSynthesisUtterance(parts[k++]);u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;
-    u.onend=go;u.onerror=e=>{if(e.error==='not-allowed'){window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音';return}if(e.error!=='interrupted'&&e.error!=='canceled')go()};window.__recapU=u;synth.speak(u)};
+    u.onend=()=>{
+      if(window.__recapU!==u)return;
+      if(k<parts.length&&endsScripture.test(parts[k-1]))setTimeout(()=>{if(window.__recapU===u)go()},GAP_SCRIPTURE);
+      else go();
+    };u.onerror=e=>{if(e.error==='not-allowed'){window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音';return}if(e.error!=='interrupted'&&e.error!=='canceled')go()};window.__recapU=u;synth.speak(u)};
   synth.cancel();setTimeout(go,150);
 });
 /* optional: Claude rewrites the recap as one paragraph (only for viewers signed in to Claude) */
