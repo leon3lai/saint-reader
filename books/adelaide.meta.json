@@ -9,7 +9,7 @@
   ],
   "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 6v12M27 11h10\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linecap=\"round\"></path><path d=\"M14 44l-3-20 11 9 10-13 10 13 11-9-3 20z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linejoin=\"round\"></path><path d=\"M15 51h34\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linecap=\"round\"></path><circle cx=\"32\" cy=\"36\" r=\"2.6\" fill=\"#7a9a5a\"></circle></svg>",
   "listed": true,
-  "navHtml": "<span class=\"bn none\"></span><a class=\"bn next\" href=\"#lucy\"><small>下一位聖人 ›</small><b>聖女路濟亞</b></a>",
+  "navHtml": "<a class=\"bn prev\" href=\"#mesmin\"><small>‹ 上一位聖人</small><b>聖梅斯曼</b></a><a class=\"bn next\" href=\"#lucy\"><small>下一位聖人 ›</small><b>聖女路濟亞</b></a>",
   "recap": {
     "adelaide-c1": "聖女阿德萊德931年生於勃艮第王室，先後嫁給義大利國王洛泰爾二世與奧托一世大帝，成為神聖羅馬帝國皇后，999年12月16日在塞爾茨去世，紀念日是12月16日。",
     "adelaide-c2": "她在帕維亞的宮廷長大，十六歲嫁給洛泰爾，成為義大利王后，生下女兒艾瑪。950年洛泰爾突然去世，十九歲的她成了寡婦。",

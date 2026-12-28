@@ -5,6 +5,7 @@ on:
       - 'index.html'
       - 'catalog.json'
       - 'assets/**'
+      - 'tts-pronunciation.js'
       - 'books/**'
       - '*/index.html'
       - 'scripts/**'

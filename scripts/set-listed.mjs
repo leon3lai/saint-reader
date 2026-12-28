@@ -14,7 +14,7 @@ const listed=catalog.books.filter(b=>b.listed);
 for(let i=0;i<Math.min(2,listed.length);i++){
  const row=listed[i],nav=bookNav(listed[i-1],listed[i+1]),meta=JSON.parse(fs.readFileSync(metaFile(row.slug),'utf8'));
  const fragment=path.join(root,row.fragment),before=fs.readFileSync(fragment,'utf8');
- const after=before.replace(/(<nav class="booknav (?:top|bottom)" aria-label="切換聖人">)[\s\S]*?(<\/nav>)/g,'$1'+nav+'$2');
+ const after=before.replace(/(<nav class="booknav (?:top|bottom)" aria-label="切換聖人[^"]*">)[\s\S]*?(<\/nav>)/g,'$1'+nav+'$2');
  if(before!==after)fs.writeFileSync(fragment,after);
  if(meta.navHtml!==nav||!meta.listed){meta.navHtml=nav;meta.listed=true;fs.writeFileSync(metaFile(row.slug),JSON.stringify(meta,null,2)+'\n')}
 }

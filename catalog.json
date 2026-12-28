@@ -2,6 +2,15 @@
   "version": 1,
   "books": [
     {
+      "slug": "mesmin",
+      "name": "聖梅斯曼",
+      "english": "Saint Mesmin (Maximinus) of Micy",
+      "minutes": 26,
+      "listed": true,
+      "fragment": "books/mesmin.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#mesmin\" data-key=\"mesmin\" data-tags=\"男聖人|修道者|中世紀|歐洲\" data-meta=\"聖梅斯曼 Saint Mesmin (Maximinus) of Micy 米西修院院長，帶領修士開墾土地、救濟貧困者，以祈禱扶助病患與受苦的人。 約470－約520年 司鐸・米西修院院長 奧爾良的行奇蹟者 男聖人 修道者 中世紀 歐洲 12月15日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M30 58V24c0-9 6-14 13-14s11 5 11 10-4 9-9 9-7-3-7-7\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24 34h12\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><path d=\"M10 56c8-3 36-3 44 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></span>\n<span class=\"btext\"><b>聖梅斯曼</b><i>Saint Mesmin (Maximinus) of Micy</i><span>米西修院院長，帶領修士開墾土地、救濟貧困者，以祈禱扶助病患與受苦的人。</span><small>約470－約520年・紀念日 12月15日</small><small>閱讀時間約 26 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>男聖人</em><em>修道者</em><em>中世紀</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
       "slug": "adelaide",
       "name": "聖女阿德萊德",
       "english": "Saint Adelaide of Burgundy",
@@ -54,15 +63,6 @@
       "listed": true,
       "fragment": "books/japan-martyrs.html",
       "cardHtml": "<a class=\"bookcard\" href=\"#japan-martyrs\" data-key=\"japan-martyrs\" data-tags=\"男聖人|殉道者|傳教士|教友|團體聖人|近代|亞洲\" data-meta=\"日本二十六位殉道聖人 Saint Paul Miki and Companions 1597年在長崎西坂山為信仰被綁上十字架、以長矛刺死的二十六位傳教士與教友。 殉道：1597年2月5日 傳教士・講道員・殉道聖人 日本教會初期的殉道見證者 男聖人 殉道者 傳教士 教友 團體聖人 近代 亞洲 2月6日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M6 54c10-6 42-6 52 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><g stroke=\"#B79A70\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M18 50V24M12 30h12M32 49V12M25 19h14M46 50V24M40 30h12\"/></g></svg></span>\n<span class=\"btext\"><b>日本二十六位殉道聖人</b><i>Saint Paul Miki and Companions</i><span>1597年在長崎西坂山為信仰被綁上十字架、以長矛刺死的二十六位傳教士與教友。</span><small>殉道：1597年2月5日・紀念日 2月6日</small><small>閱讀時間約 45 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>男聖人</em><em>殉道者</em><em>傳教士</em><em>教友</em><em>團體聖人</em><em>近代</em><em>亞洲</em></span></span>\n</a>"
-    },
-    {
-      "slug": "mesmin",
-      "name": "聖梅斯曼",
-      "english": "Saint Mesmin (Maximinus) of Micy",
-      "minutes": 25,
-      "listed": false,
-      "fragment": "books/mesmin.html",
-      "cardHtml": ""
     },
     {
       "slug": "modestus",

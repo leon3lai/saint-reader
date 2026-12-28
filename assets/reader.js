@@ -462,29 +462,7 @@ setRate(tts.rate);setPitch(tts.pitch);segPick($('tSleep'),'s','0');
 $('tSleep').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;segPick($('tSleep'),'s',b.dataset.s);
   tts.sleepCh=b.dataset.s==='ch';tts.sleepAt=(!tts.sleepCh&&+b.dataset.s)?Date.now()+b.dataset.s*60000:0;tts.startCh=tts.sleepCh?curItemCh():null;status()});
 
-/* words the voice tends to misread: each is spoken with a same-sounding stand-in (the page itself is unchanged).
-   To add one, put  '詞':'同音字',  on a line below. */
-const SAY_WORDS={
-  '朝聖':'潮聖','朝拜':'潮拜',            /* cháo，不念 zhāo */
-  '還願':'環願',                          /* huán */
-  '省察':'醒察',                          /* xǐng */
-  '調停':'條停',                          /* tiáo */
-  '沒收':'莫收',                          /* mò */
-  '處死':'楚死','處決':'楚決','處罰':'楚罰','判處':'判楚','處境':'楚境',  /* chǔ */
-  '傳記':'撰記',                          /* zhuàn */
-  '看守':'刊守',                          /* kān */
-  '不禁':'不今',                          /* jīn */
-  '將領':'匠領',                          /* jiàng */
-  '率軍':'帥軍',                          /* shuài */
-  '長上':'掌上',                          /* zhǎng，修會的長上 */
-  '喜好':'喜耗',                          /* hào */
-  '重創':'眾瘡',                          /* zhòng chuāng */
-  '行奇蹟':'形奇蹟',                        /* xíng */
-  '著名':'助名','著作':'助作',              /* zhù */
-  '記載':'記宰',                            /* zǎi */
-  '敬重':'敬眾',                            /* zhòng */
-};
-const sayWordsRe=new RegExp(Object.keys(SAY_WORDS).sort((x,y)=>y.length-x.length).join('|'),'g');
+/* Shared/book-specific pronunciation rules live in tts-pronunciation.js. If loading fails, ordinary speech still works. */
 /* how text is spoken: numbers, years, scripture references, symbols and foreign words are turned into words the voice reads naturally (the page itself is unchanged) */
 const sayFix=(()=>{
   const HAN=/[\u3400-\u9fff]/,D='零一二三四五六七八九';
@@ -497,7 +475,7 @@ const sayFix=(()=>{
   const yr=s=>s.split('').map(c=>D[+c]).join(''),yearNum=s=>cn(+s); /* 小數逐位讀；年份按數量讀法 */
   const BK={'瑪':'瑪竇福音','谷':'馬爾谷福音','路':'路加福音','若':'若望福音','宗':'宗徒大事錄','羅':'羅馬書','格前':'格林多前書','格後':'格林多後書','迦':'迦拉達書','弗':'厄弗所書','斐':'斐理伯書','哥':'哥羅森書','得前':'得撒洛尼前書','弟前':'弟茂德前書','弟後':'弟茂德後書','希':'希伯來書','雅':'雅各伯書','伯前':'伯多祿前書','若一':'若望一書','默':'若望默示錄','詠':'聖詠','箴':'箴言','依':'依撒意亞','耶':'耶肋米亞','創':'創世紀','出':'出谷紀','智':'智慧篇','德':'德訓篇','約':'約伯傳'};
   const DASH='[－–—~～\\-]';
-  return t=>{
+  return (t,bookKey=book?.dataset.key)=>{
     if(!t)return t;
     t=t.replace(/https?:\/\/\S+/g,'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[：:]\s*(?=\d+[：:]\d)/g,'：');
     const hadF=hasF.test(t);
@@ -533,20 +511,35 @@ const sayFix=(()=>{
       .replace(/[，、]+(?=[，、。：；！？」』》）])/g,'').replace(/([「『《：；])[，、]+/g,'$1').replace(/[：；]+(?=[。！？])/g,'').replace(/，{2,}/g,'，')
       .replace(/^[\s，、：；。]+/,'').replace(/[，、]+$/,'').replace(/\s{2,}/g,' ').trim();
     t=t.replace(/([！？])[。．]+/g,'$1');
-    t=t.replace(sayWordsRe,m=>SAY_WORDS[m]);
+    t=window.SaintPronunciation?.apply(t,bookKey)??t;
     if(hadF&&/^[\u3400-\u9fff]{0,6}[：:]?$/.test(t))return '';
     return t;
   };
 })();
 window.__sayFix=sayFix;
 /* what is read: the text blocks of the book in order */
+const speechText=el=>el.dataset.say||el.textContent;
 const cleanSpeech=(el)=>{
-  if(el.classList.contains('card')){const C=/[\u3400-\u9fff]/,b=el.querySelector('b'),bt=b?b.textContent.trim():'';const parts=[...el.querySelectorAll('p')].map(p=>{const k=p.querySelector('span'),v=p.textContent.slice(k?k.textContent.length:0).trim();return C.test(v)?(k?k.textContent.trim()+'：':'')+v:''}).filter(Boolean);if(C.test(bt))parts.unshift(bt);return sayFix(parts.join('，'))}
-  let t=el.dataset.say||el.textContent; /* data-say 只供語音使用，畫面仍顯示原文 */
+  /* data-say is the optional speech-only text of this specific block. */
+  if(el.classList.contains('card')){
+    if(el.dataset.say)return sayFix(el.dataset.say);
+    const C=/[\u3400-\u9fff]/,b=el.querySelector('b'),bt=b?speechText(b).trim():'';
+    const parts=[...el.querySelectorAll('p')].map(p=>{
+      if(p.dataset.say)return p.dataset.say;
+      const k=p.querySelector('span'),v=p.textContent.slice(k?k.textContent.length:0).trim();
+      return C.test(v)?(k?speechText(k).trim()+'：':'')+v:''
+    }).filter(Boolean);
+    if(C.test(bt))parts.unshift(bt);
+    return sayFix(parts.join('，'));
+  }
+  let t=speechText(el);
   if(/^H[234]$/.test(el.tagName))t=t.replace(/^\s*\d+(\.\d+)*\.?\s*/,'').replace(/^[一二三四五六七八九十]+、/,'').replace(/[。：]?\s*$/,'。');
+  if(el.tagName==='DT'){
+    const dd=el.nextElementSibling;
+    if(dd)t+='：'+speechText(dd).trim();
+  }
   t=sayFix(t.replace(/開啟來源網頁/g,'').replace(/\s+/g,' ').trim());
   if(el.classList.contains('label'))t=t.replace(/[《》]/g,'').replace(/[：:]?$/,'：');
-  if(el.tagName==='DT'){const dd=el.nextElementSibling;return sayFix(t+'：'+(dd?dd.textContent.trim():''))}
   return t;
 };
 const SAY_SEL='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap blockquote,.wrap .card';
@@ -579,7 +572,23 @@ const GAP_QUOTE=300;  /* before and after a scripture quote */
 const GAP_NAME=150;   /* after a Chinese personal name followed by its English name */
 const gapMs=ms=>ms;
 const endsName=t=>/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）[，、：:,。！？；!?;…」』”’)]*\s*$/.test(t);
+/* Pause after spoken chapter and verse numbers, including verse ranges.
+   Split before short sentences are joined and never queue across this boundary. */
+const GAP_SCRIPTURE=500;
+const scriptureEnd=/第?[零〇一二兩三四五六七八九十百千]+章第?[零〇一二兩三四五六七八九十百千]+(?:[到至][零〇一二兩三四五六七八九十百千]+)?節[，、：:,。！？；!?;…」』”’）)]*\s*/;
+const endsScripture=new RegExp(scriptureEnd.source+'$');
 const splitParts=t=>{
+  const parts=[];
+  let start=0;
+  for(const match of t.matchAll(new RegExp(scriptureEnd.source,'g'))){
+    const end=match.index+match[0].length;
+    parts.push(...splitSpeechBlock(t.slice(start,end)));
+    start=end;
+  }
+  if(start<t.length)parts.push(...splitSpeechBlock(t.slice(start)));
+  return parts;
+};
+const splitSpeechBlock=t=>{
   /* one sentence per piece; split after Chinese personal names followed by English names */
   const out=[],nameRe=/[\u3400-\u9fff]{2,12}（[A-Za-z][A-Za-z .'-]{0,60}）/g;
   for(const sentence of (t.match(/[^。！？；!?;…\n]+[。！？；!?;…」』”’）)]*|[。！？；!?;…」』”’）)]+/g)||[])){
@@ -686,7 +695,7 @@ const speakPart=()=>{
   if(!text.trim()){tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0}speakPart();return}
   const gen=tts.gen,pre=tts.pre;tts.pre=null;
   /* the sentence after this one in the same paragraph */
-  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
+  const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(endsScripture.test(prev)?GAP_SCRIPTURE:h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsScripture.test(prev))later(GAP_SCRIPTURE);else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
   const later=d=>setTimeout(()=>{if(gen===tts.gen&&tts.playing)speakPart()},gapMs(d));
   const makeU=(t,i,pi)=>{
     const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
@@ -710,7 +719,7 @@ const speakPart=()=>{
   if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
   else{u=makeU(text,tts.i,tts.pi);tts.keep=u;synth.speak(u)}
   /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
-  if(!GAP_SENT&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
+  if(!GAP_SENT&&!endsScripture.test(tts.parts[tts.pi])&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};synth.speak(u2)}
   if(!heard){clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!heard&&!synth.speaking)noSound()},5000)}
 };
 const restartPart=(keep)=>{tts.off=keep===true?1:0;stopSpeech();setTimeout(speakPart,150)};
@@ -840,7 +849,11 @@ $('rSpeak').addEventListener('click',()=>{
   let k=0;window.__recapSpeaking=true;$('rSpeak').textContent='停止朗讀';
   const go=()=>{if(!window.__recapSpeaking)return;if(k>=parts.length){window.__recapSpeaking=false;$('rSpeak').textContent='朗讀提要';return}
     const u=new SpeechSynthesisUtterance(parts[k++]);u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;
-    u.onend=go;u.onerror=e=>{if(e.error==='not-allowed'){window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音';return}if(e.error!=='interrupted'&&e.error!=='canceled')go()};window.__recapU=u;synth.speak(u)};
+    u.onend=()=>{
+      if(window.__recapU!==u)return;
+      if(k<parts.length&&endsScripture.test(parts[k-1]))setTimeout(()=>{if(window.__recapU===u)go()},GAP_SCRIPTURE);
+      else go();
+    };u.onerror=e=>{if(e.error==='not-allowed'){window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音';return}if(e.error!=='interrupted'&&e.error!=='canceled')go()};window.__recapU=u;synth.speak(u)};
   synth.cancel();setTimeout(go,150);
 });
 /* optional: Claude rewrites the recap as one paragraph (only for viewers signed in to Claude) */

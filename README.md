@@ -8,6 +8,7 @@
 | --- | --- |
 | 確認已發布與首頁書目 | `catalog.json`（slug、名稱、listed、閱讀分鐘、卡片） |
 | 修改一位聖人的發布內容 | 私人定稿 Markdown、`books/<slug>.meta.json`，由工具產生 `books/<slug>.html` |
+| 修改共用或單本朗讀發音 | `tts-pronunciation.js`（共用詞與按 slug 的專屬詞；正文不變） |
 | 修改閱讀介面 | `index.html`、`assets/reader.css`、`assets/reader.js` 中相關範圍 |
 | 查詢舊版網址 | `<slug>/index.html`（相容轉址） |
 
