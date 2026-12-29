@@ -50,6 +50,7 @@ try{
   }};
   window.__endSpeech=()=>{const time=performance.now(),current=queue.shift();s.speaking=queue.length>0;current?.onend?.({});queue[0]?.onstart?.({});return time};
   window.__speechBoundary=index=>queue[0]?.onboundary?.({charIndex:index});
+  window.__failSpeech=error=>{const current=queue.shift();queue.length=0;s.speaking=false;current?.onerror?.({error})};
   Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});
  });
  // Keep offline-ish and no external font, API or telemetry requests.
@@ -171,6 +172,16 @@ try{
  assert.ok(resumed.text.length<spoken.text.length&&spoken.text.endsWith(resumed.text));
  assert.equal(resumed.uri,'mock-yue');assert.equal(resumed.rate,1.15);
  mark('pause/resume continues at a word boundary with saved voice and speed');
+ // An interruption after a successful sentence must never silently skip the current part.
+ await page.evaluate(()=>window.__failSpeech('interrupted'));
+ await page.waitForFunction(()=>document.getElementById('tNow').textContent.includes('朗讀已中斷'));
+ assert.equal(await page.locator('#tPlay').getAttribute('aria-label'),'播放');
+ const retryFrom=await page.evaluate(()=>window.__utterances.length);
+ await page.locator('#tPlay').tap();await page.waitForFunction(n=>window.__utterances.length>n,retryFrom);
+ const recovered=await page.evaluate(n=>window.__utterances[n],retryFrom);
+ assert.equal(recovered.text,resumed.text,'no boundary after resume: replay the same part');
+ assert.equal(recovered.uri,resumed.uri);
+ mark('unexpected audio interruption pauses and retries the same text on a user tap');
  await page.goto(origin+'?b=adelaide');await page.waitForSelector('#book-adelaide:visible');
  const oldParagraph=page.locator('#book-adelaide .wrap p').filter({hasText:'阿德萊德'}).first();
  const oldPid=await oldParagraph.evaluate(el=>{let h=5381;for(const c of el.textContent.trim().split(''))h=(h*33+c.charCodeAt(0))|0;return(h>>>0).toString(36)});
