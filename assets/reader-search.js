@@ -7,37 +7,60 @@ const findbar=$('findbar'),fq=$('fq');
 let marks=[],mi=-1,fT=0;
 const SKIP='.toc,.booknav,.end,.cover,script,style,template';
 const norm=t=>t.toLowerCase();
-const clearMarks=()=>{const ps=new Set();marks.forEach(m=>{const p=m.parentNode;if(!p)return;p.replaceChild(document.createTextNode(m.textContent),m);ps.add(p)});ps.forEach(p=>p.normalize());marks=[];mi=-1};
-const markIn=(root,term)=>{
-  const out=[];if(!term)return out;const t=norm(term);
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)||!n.nodeValue.trim()?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
-  const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
-  const text=nodes.map(node=>node.nodeValue).join(''),lower=norm(text);
-  const hits=[];let at=lower.indexOf(t);
-  while(at>=0){hits.push([at,at+t.length]);at=lower.indexOf(t,at+t.length)}
-  let offset=0;
-  for(const node of nodes){
-    const value=node.nodeValue,start=offset,end=start+value.length;
-    offset=end;
-    const ranges=hits.filter(([a,b])=>a<end&&b>start);
-    if(!ranges.length)continue;
-    const fragment=document.createDocumentFragment();let cursor=0;
-    for(const [a,b] of ranges){
-      const from=Math.max(0,a-start),to=Math.min(value.length,b-start);
-      fragment.append(value.slice(cursor,from));
-      const mark=document.createElement('mark');mark.textContent=value.slice(from,to);
-      fragment.append(mark);out.push(mark);cursor=to;
-    }
-    fragment.append(value.slice(cursor));node.parentNode.replaceChild(fragment,node);
+const BLOCKS='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card';
+const clearMarks=()=>{
+  const parents=new Set();
+  for(const group of marks)for(const mark of group){
+    const parent=mark.parentNode;
+    if(parent){parent.replaceChild(document.createTextNode(mark.textContent),mark);parents.add(parent)}
   }
-  return out;
+  parents.forEach(parent=>parent.normalize());marks=[];mi=-1;
+};
+const markIn=(root,term)=>{
+  const result=[];
+  if(!term)return result;
+  const needle=norm(term);
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{
+    acceptNode:node=>node.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT
+  });
+  // Adjacent text nodes are joined only while they belong to the same nearest
+  // readable block. Nested blocks end the preceding run.
+  const runs=[];let current=null;
+  while(walker.nextNode()){
+    const node=walker.currentNode,block=node.parentElement.closest(BLOCKS);
+    if(!block||!root.contains(block)){current=null;continue}
+    if(!current||current.block!==block){current={block,nodes:[]};runs.push(current)}
+    current.nodes.push(node);
+  }
+  for(const {nodes} of runs){
+    const text=nodes.map(node=>node.nodeValue).join(''),lower=norm(text),hits=[];
+    for(let at=lower.indexOf(needle);at>=0;at=lower.indexOf(needle,at+needle.length))
+      hits.push({start:at,end:at+needle.length,marks:[]});
+    let offset=0;
+    for(const node of nodes){
+      const value=node.nodeValue,start=offset,end=start+value.length;offset=end;
+      const ranges=hits.filter(hit=>hit.start<end&&hit.end>start);
+      if(!ranges.length)continue;
+      const fragment=document.createDocumentFragment();let cursor=0;
+      for(const hit of ranges){
+        const from=Math.max(0,hit.start-start),to=Math.min(value.length,hit.end-start);
+        fragment.append(value.slice(cursor,from));
+        const mark=document.createElement('mark');mark.textContent=value.slice(from,to);
+        fragment.append(mark);hit.marks.push(mark);cursor=to;
+      }
+      fragment.append(value.slice(cursor));node.parentNode.replaceChild(fragment,node);
+    }
+    result.push(...hits.map(hit=>hit.marks).filter(group=>group.length));
+  }
+  return result;
 };
 const showHit=(k,smooth=true)=>{
   if(!marks.length){$('fcount').textContent=fq.value.trim()?'0 筆':'';return}
   mi=(k+marks.length)%marks.length;
-  marks.forEach(m=>m.classList.remove('now'));const m=marks[mi];m.classList.add('now');
+  for(const group of marks)group.forEach(mark=>mark.classList.remove('now'));
+  const group=marks[mi];group.forEach(mark=>mark.classList.add('now'));
   $('fcount').textContent=(mi+1)+' / '+marks.length;
-  const r=m.getBoundingClientRect(),top=scrollY+r.top-Math.max(140,innerHeight*.35);
+  const r=group[0].getBoundingClientRect(),top=scrollY+r.top-Math.max(140,innerHeight*.35);
   scrollTo({top,behavior:smooth?glide:'instant'});
 };
 const runFind=(term,startEl)=>{
@@ -45,8 +68,8 @@ const runFind=(term,startEl)=>{
   marks=markIn(getBook().querySelector('.wrap'),term.trim());
   if(!marks.length){$('fcount').textContent=term.trim()?'0 筆':'';return}
   let k=0;
-  if(startEl){const j=marks.findIndex(m=>startEl.contains(m));if(j>=0)k=j}
-  else{const j=marks.findIndex(m=>m.getBoundingClientRect().top>110);if(j>=0)k=j}
+  if(startEl){const j=marks.findIndex(group=>group.some(mark=>startEl.contains(mark)));if(j>=0)k=j}
+  else{const j=marks.findIndex(group=>group[0].getBoundingClientRect().top>110);if(j>=0)k=j}
   showHit(k,!startEl);
 };
 const openFind=(term,startEl)=>{
@@ -95,7 +118,6 @@ let hT=0;hq.addEventListener('input',()=>{
 });
 hq.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();hq.blur()}});
 const snippet=(text,i,len)=>{const a=Math.max(0,i-22),b=Math.min(text.length,i+len+40);return (a>0?'…':'')+esc(text.slice(a,i))+'<mark>'+esc(text.slice(i,i+len))+'</mark>'+esc(text.slice(i+len,b))+(b<text.length?'…':'')};
-const BLOCKS='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card';
 let pendingHit=null;
 let shelfGeneration=0;
 const shelfFilter=async()=>{

@@ -88,6 +88,33 @@ try{
  await page.waitForTimeout(400);if(await page.locator('#drawer').evaluate(e=>e.classList.contains('on')))await page.locator('#closeNav').click();mark('shelf link, on-demand single book, chapter drawer');
  await page.locator('#openFind').click();await page.locator('#fq').fill('阿德萊德');await page.waitForTimeout(400);assert.ok(await page.locator('#book-adelaide mark').count()>0);
  await page.locator('#fClose').click();mark('in-book search');
+ await page.evaluate(()=>{
+  const section=document.createElement('section');section.id='search-fixture';
+  section.innerHTML='<p>唯一測<em>試詞</em>甲，唯一測<em>試詞</em>乙。</p><p>邊界上半</p><p>邊界下半</p><blockquote><p>巢狀<em>精準</em>詞。</p></blockquote><div class="card"><p>卡片<em>精準</em>詞。</p></div><div class="toc"><p>隱藏精準詞</p></div>';
+  document.querySelector('#book-adelaide .wrap').append(section);
+ });
+ await page.locator('#openFind').click();
+ await page.locator('#fq').fill('唯一測試詞');
+ await page.waitForFunction(()=>document.querySelector('#fcount').textContent==='1 / 2');
+ assert.equal(await page.locator('#search-fixture mark').count(),4);
+ assert.equal(await page.locator('#search-fixture mark.now').count(),2);
+ assert.equal((await page.locator('#search-fixture mark.now').allTextContents()).join(''),'唯一測試詞');
+ await page.locator('#fNext').click();
+ assert.equal(await page.locator('#fcount').textContent(),'2 / 2');
+ assert.equal(await page.locator('#search-fixture mark.now').count(),2);
+ await page.locator('#fPrev').click();
+ assert.equal(await page.locator('#fcount').textContent(),'1 / 2');
+ await page.locator('#fq').fill('上半邊界下半');
+ await page.waitForFunction(()=>document.querySelector('#fcount').textContent==='0 筆');
+ await page.locator('#fq').fill('精準詞');
+ await page.waitForFunction(()=>document.querySelector('#fcount').textContent==='1 / 2');
+ assert.equal(await page.locator('#search-fixture blockquote mark').count(),2);
+ assert.equal(await page.locator('#search-fixture .card mark').count(),2);
+ assert.equal(await page.locator('#search-fixture .toc mark').count(),0);
+ await page.locator('#fClose').click();
+ await page.evaluate(()=>document.getElementById('search-fixture').remove());
+ mark('inline search hits group once, navigate once and respect independent blocks');
+
  await page.locator('#openNav').click();await page.locator('.dhomebtn').click();await page.waitForFunction(()=>document.body.classList.contains('home'));
  await page.goBack();await page.waitForSelector('#book-adelaide:visible');mark('browser history back and cached book');
  await page.locator('#openNav').click();await page.locator('.dhomebtn').click();await page.waitForFunction(()=>document.body.classList.contains('home'));
@@ -123,6 +150,23 @@ try{
  const markedText=await page.locator('.book:not([hidden]) mark.now').evaluate(el=>el.closest('.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card')?.textContent);
  assert.equal(markedText,expectedText);
  mark('global search hit jumps to the exact indexed passage');
+ await page.locator('#fClose').click();
+ await page.locator('#openNav').click();await page.locator('.dhomebtn').click();
+ await page.waitForFunction(()=>document.body.classList.contains('home'));
+ await page.evaluate(({key,ix})=>{
+  const book=document.getElementById('book-'+key);
+  const target=book.querySelectorAll('.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card')[ix];
+  target.append(document.createTextNode('（版本差異）'));
+ },{key:firstKey,ix:firstIndex});
+ await page.locator('#hq').fill('玫瑰');
+ await page.waitForSelector('#hits .hit:visible');
+ await page.locator('#hits .hit').first().click();
+ await page.waitForFunction(()=>document.getElementById('routeMessage').textContent.includes('版本不一致'));
+ await page.locator('#openFind').click();
+ await page.locator('#fq').fill('玫瑰');
+ await page.waitForFunction(()=>document.querySelector('.book:not([hidden]) mark.now'));
+ mark('version mismatch is visible and the opened book remains searchable');
+
  for(const entry of catalog.books){
   for(const [label,suffix,solo,chapter] of [
    ['book hash','#'+entry.slug,false,false],
