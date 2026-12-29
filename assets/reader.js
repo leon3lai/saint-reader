@@ -692,38 +692,138 @@ const status=()=>{
   $('tPlayIcon').innerHTML=tts.playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
   $('tPlay').setAttribute('aria-label',tts.playing?'暫停':'播放');
 };
-let handScroll=0;
-['touchmove','wheel'].forEach(t=>addEventListener(t,e=>{if(e.target.closest&&e.target.closest('.player,.sheet,.drawer,.findbar,.recap,.fabs,#fabs'))return;handScroll=Date.now()},{passive:true}));
-let forceFollow=false;
-const followOn=()=>{handScroll=0;forceFollow=true;if(!tts.follow){tts.follow=true;put('tts-follow','1');$('tFollow').setAttribute('aria-checked',true)}};
-/* auto-follow: after a manual scroll, pause auto-follow for 3 s */
-const AUTO_PAUSE=3000;let lastGlide=0;
-const bandOf=()=>({t:70,b:innerHeight-player.offsetHeight-20});
-/* scroll so the sentence (or the spot being read, when it is taller than the screen) stays inside the band */
-const followTo=(el,frac,force)=>{
-  const r=el.getBoundingClientRect(),g=bandOf(),H=g.b-g.t;
-  if(!force&&Date.now()-lastGlide<1200)return;
-  if(r.height<=H){
-    if(!force&&r.top>=g.t&&r.bottom<=g.b)return;
-    lastGlide=Date.now();scrollTo({top:scrollY+r.top-(g.t+(H-r.height)/2),behavior:glide});return;
+/* Align the spoken UTF-16 offsets to the display text in document order.
+   Exact runs anchor replacements (names, numbers and pronunciation overrides). */
+const speechMap=(el,parts)=>{
+  const nodes=[],ends=[];
+  let display='';
+  const dd=el.tagName==='DT'&&el.nextElementSibling;
+  for(const block of dd?[el,dd]:[el]){
+    const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+    for(let node=walker.nextNode();node;node=walker.nextNode()){
+      if(!node.length||!node.parentElement.getClientRects().length)continue;
+      nodes.push(node);display+=node.data;ends.push(display.length);
+    }
   }
-  const y=r.top+r.height*frac;
-  if(!force&&y>=g.t+40&&y<=g.b-60)return;
-  lastGlide=Date.now();scrollTo({top:scrollY+y-(g.t+H*.35),behavior:glide});
+  const spoken=parts.join(''),n=spoken.length,m=display.length,anchors=[];
+  if(spoken===display){
+    for(let i=0;i<n;i++)anchors.push([i,i]);
+  }else if(n*m<=2000000){
+    const rows=Array.from({length:n+1},()=>new Uint32Array(m+1));
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){
+      rows[i][j]=spoken[i]===display[j]?1+rows[i+1][j+1]:Math.max(rows[i+1][j],rows[i][j+1]);
+    }
+    for(let i=0,j=0;i<n&&j<m;){
+      if(spoken[i]===display[j]){anchors.push([i++,j++]);continue}
+      if(rows[i+1][j]>=rows[i][j+1])i++;else j++;
+    }
+  }
+  const offsets=new Uint32Array(n);
+  let i=0,prev=-1;
+  for(const [a,b] of [...anchors,[n,m]]){
+    const start=Math.min(b,prev+1),span=Math.max(0,b-start);
+    for(let k=i;k<a;k++)offsets[k]=Math.min(m-1,start+Math.floor((k-i)*span/Math.max(1,a-i)));
+    if(a<n)offsets[a]=b;
+    i=a+1;prev=b;
+  }
+  const range=document.createRange();
+  const setPoint=(method,index)=>{
+    const k=ends.findIndex(end=>end>index);
+    if(k<0)return false;
+    range[method](nodes[k],index-(ends[k-1]||0));
+    return true;
+  };
+  const rects=(first,last)=>{
+    if(!m||first>=n||!setPoint('setStart',offsets[first]))return [];
+    const end=offsets[Math.min(n-1,last)];
+    if(end+1===m)range.setEnd(nodes.at(-1),nodes.at(-1).length);
+    else if(!setPoint('setEnd',end+1))return [];
+    return [...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+  };
+  return {el,rects};
 };
-/* called while audio plays (frac = progress through this sentence) and when the sentence changes */
-const keepReading=(el,sg,t)=>{
-  if(!el||!tts.follow)return;
-  if(Date.now()-handScroll<=AUTO_PAUSE)return;
-  const frac=sg?Math.min(1,Math.max(0,(t-sg.s)/Math.max(0.1,sg.e-sg.s))):0;
-  followTo(el,frac,false);
+let handScroll=false,followMap=null,followPart=null,followFrame=0,followScroll=null;
+const returnSpeech=document.createElement('button');
+returnSpeech.id='tReturn';
+returnSpeech.type='button';
+returnSpeech.textContent='回到朗讀處';
+returnSpeech.hidden=true;
+player.prepend(returnSpeech);
+const showReturn=()=>{returnSpeech.hidden=!(tts.on&&tts.follow&&handScroll)};
+const suspendFollow=()=>{if(tts.on&&tts.follow&&followPart){handScroll=true;showReturn()}};
+const followOn=()=>{
+  handScroll=false;
+  if(!tts.follow){tts.follow=true;put('tts-follow','1');$('tFollow').setAttribute('aria-checked',true)}
+  showReturn();
 };
+const bandOf=()=>{
+  const view=window.visualViewport,header=document.querySelector('.topbar').getBoundingClientRect();
+  const top=view?.offsetTop||0,bottom=top+(view?.height||innerHeight);
+  return {t:Math.max(top,header.bottom)+6,b:Math.min(bottom,player.getBoundingClientRect().top)-6};
+};
+const keepReading=()=>{
+  if(!tts.on||!tts.follow||handScroll||!followPart)return;
+  const {el,start,length}=followPart;
+  if(!el.isConnected||el!==tts.items[tts.i])return;
+  const g=bandOf(),height=g.b-g.t;
+  if(height<20)return;
+  const glyph=index=>{
+    const active=start+Math.min(length-1,index);
+    return followMap.rects(active,active);
+  };
+  let rects=tts.bound>=0?glyph(tts.bound):followMap.rects(start,start+length-1);
+  if(!rects.length)return;
+  if(tts.bound<0&&Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))>height){
+    // Estimate position only when a voice emits no boundaries and the part cannot fit.
+    // This estimate never changes the playback offset.
+    const elapsed=tts.uStart?Date.now()-tts.uStart:0;
+    rects=glyph(Math.floor(elapsed*0.0035*(tts.uRate||1)));
+    if(!rects.length)return;
+  }
+  const top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));
+  if(top>=g.t&&bottom<=g.b)return;
+  const cushion=Math.min(30,Math.max(0,(height-(bottom-top))/2));
+  const delta=top<g.t?top-g.t-cushion:bottom-g.b+cushion;
+  const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+  const y=Math.max(0,Math.min(max,scrollY+delta));
+  if(Math.abs(y-scrollY)<1)return;
+  followScroll=y;
+  scrollTo({top:y,behavior:'instant'});
+};
+const requestFollow=()=>{
+  if(followFrame)return;
+  followFrame=requestAnimationFrame(()=>{followFrame=0;keepReading()});
+};
+returnSpeech.addEventListener('click',()=>{followOn();requestFollow()});
+$('tFollow').addEventListener('click',()=>{handScroll=false;showReturn();requestFollow()});
+for(const event of ['touchmove','wheel']){
+  window.addEventListener(event,e=>{
+    if(!e.target.closest?.('.player,.sheet,.drawer,.findbar,.recap,.fabs,#fabs'))suspendFollow();
+  },{passive:true});
+}
+window.addEventListener('keydown',e=>{
+  if(!e.defaultPrevented&&['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key)&&
+     !e.target.closest?.('button,input,select,textarea,[contenteditable]'))suspendFollow();
+});
+window.addEventListener('scroll',()=>{
+  const y=followScroll;followScroll=null;
+  if(y!==null&&Math.abs(scrollY-y)<2)return;
+  if(tts.playing)suspendFollow();
+},{passive:true});
+window.addEventListener('resize',requestFollow);
+window.visualViewport?.addEventListener('resize',requestFollow);
+window.visualViewport?.addEventListener('scroll',requestFollow);
+const followResize=new ResizeObserver(entries=>{
+  if(entries.some(entry=>entry.target===player)&&tts.on)setPh();
+  requestFollow();
+});
+followResize.observe(player);
+setInterval(()=>{if(tts.playing)keepReading()},180);
 const highlight=()=>{
   book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));
   const el=tts.items[tts.i];if(!el)return;
   const hl=el.tagName==='DT'?[el,el.nextElementSibling]:[el];hl.forEach(e=>e&&e.classList.add('speaking'));
-  const force=forceFollow;forceFollow=false;
-  if(force)followTo(el,0,true);else keepReading(el,null,0);
+
 };
 /* recorded narration: one MP3 per paragraph, played with an <audio> element */
 if(window.__fillVoices)window.__fillVoices();
@@ -763,6 +863,10 @@ const speakPart=()=>{
   if(!full){tts.i++;tts.pi=0;tts.off=0;speakPart();return}
   const off=Math.min(tts.off||0,full.length);const text=full.slice(off);
   if(!text.trim()){tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0}speakPart();return}
+  if(followMap?.el!==el||tts.pi===0&&off===0)followMap=speechMap(el,tts.parts);
+  const start=tts.parts.slice(0,tts.pi).reduce((sum,part)=>sum+part.length,0)+off;
+  followPart={el,start,length:text.length};
+  followResize.disconnect();followResize.observe(player);followResize.observe(el);
   const gen=tts.gen,pre=tts.pre;tts.pre=null;
   /* the sentence after this one in the same paragraph */
   const nextSent=()=>{if(gen!==tts.gen||!tts.playing)return;const prev=tts.parts[tts.pi];tts.uStart=0;tts.off=0;tts.pi++;if(tts.pi>=tts.parts.length){tts.i++;tts.pi=0;const h=/^H[234]$/.test(el.tagName),nx=tts.items[tts.i],q=el.tagName==='BLOCKQUOTE'||(nx&&nx.tagName==='BLOCKQUOTE');later(endsScripture.test(prev)?GAP_SCRIPTURE:h?GAP_HEAD:q?GAP_QUOTE:GAP_PARA)}else if(endsScripture.test(prev))later(GAP_SCRIPTURE);else if(endsName(prev))later(GAP_NAME);else if(GAP_SENT)later(GAP_SENT);else speakPart()};
@@ -771,7 +875,7 @@ const speakPart=()=>{
     const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
     v.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)v.voice=tts.voice;v.rate=tts.rate;v.pitch=tts.pitch;
     v.onstart=()=>{if(cur()){clearTimeout(watch);tts.uStart=Date.now()}};
-    v.onboundary=e=>{if(cur()&&typeof e.charIndex==='number')tts.bound=e.charIndex};
+    v.onboundary=e=>{if(cur()&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<t.length){tts.bound=e.charIndex;requestFollow()}};
     v.onend=()=>{if(cur()){clearTimeout(watch);nextSent()}};
     v.onerror=e=>{
       if(gen!==tts.gen)return;
@@ -784,7 +888,7 @@ const speakPart=()=>{
     return v;
   };
   let u;
-  tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;
+  tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;requestFollow();
   if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
   else{u=makeU(text,tts.i,tts.pi);tts.keep=u;try{synth.speak(u)}catch{interruptedSpeech();return}}
   /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
@@ -828,7 +932,7 @@ const setPh=()=>root.style.setProperty('--ph',player.offsetHeight+'px');
 /* the player bar shows as soon as a book opens; reading aloud starts only when a button on it is pressed */
 const showBar=()=>{if(!book||tts.on)return;player.classList.add('on');document.body.classList.add('barshown');setPh();status()};
 const openPlayer=()=>{tts.on=true;player.classList.add('on');document.body.classList.add('playing');setPh();status()};
-const closePlayer=()=>{pause();tts.on=false;player.classList.remove('on','open');document.body.classList.remove('barshown');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
+const closePlayer=()=>{pause();tts.on=false;handScroll=false;followPart=null;followMap=null;showReturn();player.classList.remove('on','open');document.body.classList.remove('barshown');$('tMore').setAttribute('aria-expanded',false);document.body.classList.remove('playing');book&&book.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));tts.items=[]};
 const seekTo=el=>{buildItems();let k=tts.items.indexOf(el);if(k<0)k=Math.max(0,tts.items.findIndex(x=>!(x.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));tts.i=k;tts.pi=0;tts.off=0;highlight();status()};
 const offerListen=()=>{const here=fromView(),s=(get('listen-'+book.dataset.key)||'').split('|');let el=null;
   if(s.length===2&&s[0]!==''){const all=[...book.querySelectorAll(SAY_SEL)];el=s[0].includes('^')?placeOf(all,s[0],s[1]):(all[+s[0]]||null);if(el&&chOf(el))s[1]=chOf(el).replace(/^[一二三四五六七八九十]+、/,'')}
@@ -893,7 +997,7 @@ readingRoot.addEventListener('touchend',e=>{
 },{passive:false});
 document.addEventListener('click',e=>{
   if(e.target.closest('.startlisten')){
-    unlock();openPlayer();buildItems();tts.i=0;tts.pi=0;tts.off=0;handScroll=0;forceFollow=true;play();return;
+    unlock();openPlayer();buildItems();tts.i=0;tts.pi=0;tts.off=0;followOn();play();return;
   }
   if(!book||e.target.closest('#tapPop,#noteBox'))return;
   bodyTap(e,bodyBlock(e.target));

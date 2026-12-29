@@ -188,6 +188,57 @@ try{
  assert.equal(recovered.text,resumed.text,'no boundary after resume: replay the same part');
  assert.equal(recovered.uri,resumed.uri);
  mark('unexpected audio interruption pauses and retries the same text on a user tap');
+ // Exercise real glyph rectangles in a long paragraph with inline markup.
+ await go('?b=dominic-silos#dominic-silos-c6');await page.waitForSelector('#book-dominic-silos:visible');
+ await page.setViewportSize({width:350,height:550});
+ const followFixture=page.locator('#dominic-silos-c6 p').first();
+ const fixtureText='春風輕拂山間庭院'.repeat(16)+'。';
+ await followFixture.evaluate((el,text)=>{
+  el.id='follow-fixture';
+  el.style.cssText='font-size:40px;line-height:1.45;max-width:250px';
+  const span=document.createElement('span');span.textContent=text.slice(0,1);
+  el.replaceChildren(span,document.createTextNode(text.slice(1)));
+ },fixtureText);
+ await followFixture.locator('span').click();await page.locator('#tapPop [data-a=say]').click();
+ await page.waitForFunction(()=>window.__utterances[0]?.text.startsWith('春風輕拂山間庭院'));
+ const glyphInView=(index)=>page.waitForFunction(i=>{
+  const el=document.querySelector('#follow-fixture'),range=document.createRange();
+  const node=i===0?el.firstChild.firstChild:el.lastChild,offset=i===0?0:i-1;
+  range.setStart(node,offset);range.setEnd(node,offset+1);
+  const r=range.getBoundingClientRect(),v=visualViewport;
+  const top=Math.max(v?.offsetTop||0,document.querySelector('.topbar').getBoundingClientRect().bottom);
+  const bottom=Math.min((v?.offsetTop||0)+(v?.height||innerHeight),document.querySelector('#player').getBoundingClientRect().top);
+  return r.height>0&&r.top>=top&&r.bottom<=bottom;
+ },index);
+ await glyphInView(0);
+ for(const i of [1,19,38,58]){
+  await page.evaluate(i=>window.__speechBoundary(i),i);
+  await glyphInView(i);
+ }
+ mark('large inline paragraph follows actual glyphs through the first utterance');
+ const manualPosition=await page.evaluate(()=>{
+  dispatchEvent(new WheelEvent('wheel'));scrollTo(0,0);return scrollY;
+ });
+ await page.locator('#tReturn').waitFor({state:'visible'});
+ await page.evaluate(()=>window.__speechBoundary(59));
+ await page.waitForTimeout(3200);
+ assert.equal(await page.evaluate(()=>scrollY),manualPosition);
+ await page.locator('#tReturn').tap();await glyphInView(59);
+ mark('manual scroll stays detached and return restores the current glyph');
+ await page.evaluate(()=>window.__endSpeech());
+ await glyphInView(60);
+ await followFixture.evaluate(el=>el.style.fontSize='21px');
+ await glyphInView(60);
+ await glyphInView(119);
+ await glyphInView(60);
+ mark('without boundaries the entire utterance stays visible when it fits');
+ await page.setViewportSize({width:610,height:360});
+ await followFixture.evaluate(el=>el.style.fontSize='46px');
+ await page.locator('#tMore').tap();
+ await page.evaluate(()=>window.__speechBoundary(42));
+ await glyphInView(102);
+ mark('second utterance remains visible after landscape, larger type and player expansion');
+ await page.setViewportSize({width:390,height:844});
  await page.goto(origin+'?b=adelaide');await page.waitForSelector('#book-adelaide:visible');
  const oldParagraph=page.locator('#book-adelaide .wrap p').filter({hasText:'阿德萊德'}).first();
  const oldPid=await oldParagraph.evaluate(el=>{let h=5381;for(const c of el.textContent.trim().split(''))h=(h*33+c.charCodeAt(0))|0;return(h>>>0).toString(36)});

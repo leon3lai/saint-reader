@@ -360,3 +360,11 @@ body.home .fabs{display:none}
 
 .route-status{margin:1em auto;max-width:36em;padding:0 1.1em;color:var(--soft);text-align:center}
 .route-status button{min-height:44px;padding:0 1em;border:1px solid var(--line);border-radius:10px;background:var(--band);color:var(--ink);cursor:pointer}
+
+#tReturn{display:block;margin:0 auto 6px;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+#tReturn[hidden]{display:none}
+
+@media (max-height: 500px){.player.open .pmore>div{max-height:38dvh;overflow-y:auto}}
+
+/* Follow owns the scroll anchor during playback, including after text reflow. */
+html:has(body.playing){overflow-anchor:none}
