@@ -17,7 +17,8 @@ for(const b of catalog.books){
  assert.ok(f.startsWith('<main class="book" id="book-'+b.slug+'"'),b.slug);
  assert.ok(f.trimEnd().endsWith('</main>'),b.slug);
  assert.equal((f.match(/<main class="book"/g)||[]).length,1,b.slug);
- const ids=new Set([...f.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
+ const idList=[...f.matchAll(/(?:^|\s)id="([^"]+)"/g)].map(m=>m[1]);
+ const ids=new Set(idList);assert.equal(ids.size,idList.length,'duplicate ID in '+b.slug);
  const links=[...f.matchAll(/\bdata-to="([^"]+)"/g)].map(m=>m[1]);
  for(const id of links)assert.ok(ids.has(id),'broken TOC '+b.slug+' '+id);
  assert.ok(/<template class="navtpl">[\s\S]*?<\/template>/.test(f),'missing navtpl '+b.slug);
@@ -27,5 +28,6 @@ for(const b of catalog.books){
  if(!Object.keys(data).length)warnings.push('既有前情提要尚空：'+b.slug+'（原貌保留，另行補寫）');
  const redirect=fs.readFileSync(path.join(root,b.slug,'index.html'),'utf8');
  assert.ok(redirect.includes('../?b='+b.slug),'old direct URL '+b.slug);
+ assert.match(redirect,/location\.replace\([^\n]+\+location\.hash\)/,'chapter hash redirect '+b.slug);
 }
 console.log(JSON.stringify({books:catalog.books.length,listed:catalog.books.filter(b=>b.listed).length,indexChars:index.length,warnings},null,2));

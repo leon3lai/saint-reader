@@ -359,3 +359,4 @@ body.home .fabs{display:none}
 .toast button.ghost{color:var(--bg);font-weight:400}
 
 .route-status{margin:1em auto;max-width:36em;padding:0 1.1em;color:var(--soft);text-align:center}
+.route-status button{min-height:44px;padding:0 1em;border:1px solid var(--line);border-radius:10px;background:var(--band);color:var(--ink);cursor:pointer}

@@ -72,6 +72,15 @@
       "listed": false,
       "fragment": "books/modestus.html",
       "cardHtml": ""
+    },
+    {
+      "slug": "dominic-silos",
+      "name": "聖道明（西洛斯）",
+      "english": "Saint Dominic of Silos",
+      "minutes": 18,
+      "listed": false,
+      "fragment": "books/dominic-silos.html",
+      "cardHtml": ""
     }
   ]
 }

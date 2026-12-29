@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, devices, webkit } from 'playwright-core';
 const root=path.resolve(import.meta.dirname,'..');
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'catalog.json'),'utf8'));
 const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -11,35 +11,61 @@ const local=fs.existsSync(chrome)?chrome:undefined;
 const server=http.createServer((req,res)=>{
  try{let url=new URL(req.url,'http://localhost');let pathname=decodeURIComponent(url.pathname).replace(/^\/saint-reader\/?/,'');let f=path.resolve(root,pathname||'index.html');
   if(!f.startsWith(root+path.sep)&&f!==root)throw new Error('outside');
-  if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');
+  if(fs.statSync(f).isDirectory()){
+   if(!url.pathname.endsWith('/')){res.writeHead(301,{Location:url.pathname+'/'+url.search});res.end();return}
+   f=path.join(f,'index.html');
+  }
   const ct={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8'}[path.extname(f)]||'application/octet-stream';
   res.writeHead(200,{'Content-Type':ct,'Cache-Control':'no-store'});res.end(fs.readFileSync(f));
  }catch{res.writeHead(404);res.end('not found')}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port+'/saint-reader/';
-const browser=await chromium.launch({headless:true,executablePath:local,args:['--disable-background-networking','--mute-audio']});
+const engine=process.env.TEST_ENGINE||'chromium';
+if(!['chromium','webkit'].includes(engine))throw new Error('TEST_ENGINE must be chromium or webkit');
+const browser=engine==='webkit'?await webkit.launch({headless:true}):
+ await chromium.launch({headless:true,executablePath:local,args:['--disable-background-networking','--mute-audio']});
 const summary={checks:[],errors:[]};
 const mark=(name)=>{summary.checks.push(name);console.log('PASS',name)};
 try{
- const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
+ const context=await browser.newContext({...devices[engine==='webkit'?'iPhone 13':'Pixel 7'],reducedMotion:'reduce'});
  // Never use the owner's speakers or account. Voice calls are recorded by a mock.
  await context.addInitScript(()=>{
   window.__utterances=[];
   class U{constructor(text){this.text=text}}
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:U,configurable:true});
-  const s={speaking:false,paused:false,getVoices:()=>[{name:'Test Taiwanese Mandarin',lang:'zh-TW',voiceURI:'mock-tw',localService:true,default:true}],addEventListener(){},cancel(){this.speaking=false},pause(){this.paused=true},resume(){this.paused=false},speak(u){window.__utterances.push({text:u.text,lang:u.lang,rate:u.rate});this.speaking=true;u.onstart?.({})}};
+  const voices=[
+   {name:'Test Mandarin',lang:'zh-TW',voiceURI:'mock-tw',localService:true,default:true},
+   {name:'Test Mandarin',lang:'zh-TW',voiceURI:'mock-tw-2',localService:true},
+   {name:'Test Mainland Mandarin',lang:'zh-CN',voiceURI:'mock-cn',localService:true},
+   {name:'Test Cantonese',lang:'yue-HK',voiceURI:'mock-yue',localService:true},
+   {name:'Test English',lang:'en-US',voiceURI:'mock-en',localService:true},
+  ];
+  const queue=[];
+  const s={speaking:false,paused:false,getVoices:()=>voices.slice(),addEventListener(){},cancel(){queue.length=0;this.speaking=false},pause(){this.paused=true},resume(){this.paused=false},speak(u){
+   if(!u.text.trim())return;
+   window.__utterances.push({text:u.text,lang:u.lang,rate:u.rate,uri:u.voice?.voiceURI,time:performance.now()});
+   queue.push(u);
+   if(!this.speaking){this.speaking=true;u.onstart?.({})}
+  }};
+  window.__endSpeech=()=>{const time=performance.now(),current=queue.shift();s.speaking=queue.length>0;current?.onend?.({});queue[0]?.onstart?.({});return time};
+  window.__speechBoundary=index=>queue[0]?.onboundary?.({charIndex:index});
   Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});
  });
  // Keep offline-ish and no external font, API or telemetry requests.
  await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
- const page=await context.newPage(), requested=[];page.setDefaultTimeout(7000);
+ const page=await context.newPage(), requested=[];page.setDefaultTimeout(10000);
+ const go=async suffix=>{await page.goto(origin+suffix);};
+ const waitInView=id=>page.waitForFunction(id=>{
+  const el=document.getElementById(id),r=el?.getBoundingClientRect();
+  return !!r&&r.width>0&&r.top>=0&&r.top<window.innerHeight;
+ },id);
  page.on('pageerror',e=>summary.errors.push(e.message));
  page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url())});
  await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
  assert.equal(await page.locator('.bookcard').count(),7);
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
- assert.equal(await page.locator('.bookcard[data-key=modestus]').count(),0);
+ assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
  assert.equal(requested.length,0);mark('home loads seven listed cards, zero biography downloads');
  await page.locator('.bookcard[data-key="adelaide"]').click();
  await page.waitForSelector('#book-adelaide:visible');
@@ -55,17 +81,38 @@ try{
  await page.goBack();await page.waitForSelector('#book-adelaide:visible');mark('browser history back and cached book');
  await page.locator('#openNav').click();await page.locator('.dhomebtn').click();await page.waitForFunction(()=>document.body.classList.contains('home'));
  await page.locator('#hq').fill('玫瑰');await page.waitForFunction(()=>document.querySelector('#hits h3')?.textContent.includes('內文搜尋結果'));
- assert.ok(await page.locator('#hits .hit').count()>0);mark('global text search loads listed biographies only on demand');
+ assert.ok(await page.locator('#hits .hit').count()>0);
+ assert.deepEqual([...new Set(requested.map(url=>new URL(url).pathname.split('/').at(-1)))].sort(),catalog.books.filter(b=>b.listed).map(b=>b.slug+'.html').sort());
+ mark('global text search loads listed biographies only on demand');
  await page.locator('#hits .hit').first().click();await page.waitForFunction(()=>document.body.classList.contains('reading'));await page.waitForSelector('#findbar.on');mark('global search hit jumps to the passage');
  for(const entry of catalog.books){
-  requested.length=0;await page.goto(origin+'?b='+entry.slug);await page.waitForSelector('#book-'+entry.slug+':visible');
-  assert.equal(await page.locator('#book-'+entry.slug+' h1').textContent(),entry.name);
-  assert.equal(await page.locator('.book:visible').count(),1);assert.equal(requested.length,1);
-  assert.ok(await page.locator('#dlist a[data-to]').count()>0);
-  assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('solo')),true);
-  assert.equal(await page.locator('#homeMain').isVisible(),false);
-  mark('direct book '+entry.slug+' preserves single-book view and TOC');
+  for(const [label,suffix,solo,chapter] of [
+   ['book hash','#'+entry.slug,false,false],
+   ['direct book','?b='+entry.slug,true,false],
+   ['direct book with hash','?b='+entry.slug+'#'+entry.slug,true,false],
+   ['legacy redirect',entry.slug+'/',true,false],
+   ['query chapter link','?b='+entry.slug+'#'+entry.slug+'-c2',true,true],
+   ['shelf chapter link','#'+entry.slug+'-c2',false,true],
+   ['legacy redirect with chapter',entry.slug+'/#'+entry.slug+'-c2',true,true],
+  ]){
+   // Open a fresh document even for hash-only variants.
+   await page.goto('about:blank');
+   requested.length=0;await go(suffix);await page.waitForSelector('#book-'+entry.slug+':visible');
+   assert.equal(await page.locator('#book-'+entry.slug+' h1').textContent(),entry.name);
+   assert.equal(await page.locator('.book:visible').count(),1);
+   assert.equal(requested.length,1);
+   assert.ok(await page.locator('#dlist a[data-to]').count()>0);
+   assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('solo')),solo);
+   if(chapter){await waitInView(entry.slug+'-c2');assert.equal(new URL(page.url()).hash,'#'+entry.slug+'-c2');}
+   mark(label+' '+entry.slug);
+  }
  }
+ await go('preview/');await page.waitForSelector('.bookcard[data-key=mesmin]:visible');
+ mark('legacy /preview/ opens the shelf');
+ await go('mesmin');await page.waitForSelector('#book-mesmin:visible');
+ mark('legacy direct URL also works without a trailing slash');
+ await go('?b=dominic-silos#dominic-silos-s15');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-s15');
+ mark('direct Dominic subsection opens above saved reading position');
  await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
  await page.locator('.bookcard[data-key="mesmin"]').click();await page.waitForSelector('#book-mesmin:visible');
  assert.match(await page.locator('#book-mesmin .wrap p').nth(2).textContent(),/聖梅斯曼約於公元470年/);
@@ -78,6 +125,38 @@ try{
  assert.ok((await page.evaluate(()=>window.__utterances.find(u=>u.lang?.startsWith('zh')).lang)).startsWith('zh'));
  assert.ok(await page.locator('#player').evaluate(e=>e.classList.contains('on')||e.classList.contains('open')));
  mark('TTS invokes Taiwanese speech, mock only (no audio)');
+ await go('?b=dominic-silos#dominic-silos-s15');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-s15');
+ const speechOptions=await page.locator('#tVoice').evaluate(el=>el._vs.map(v=>v.voiceURI));
+ assert.deepEqual(speechOptions,['mock-tw','mock-tw-2','mock-cn','mock-yue']);
+ mark('all Chinese voice identities stay selectable, including duplicate names');
+ const paragraphWithName=page.locator('#dominic-silos-s15 + p');
+ await paragraphWithName.tap();
+ await page.locator('#tapPop [data-a=say]').tap();
+ await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('（Serván）')));
+ const endOfName=await page.evaluate(()=>window.__endSpeech());
+ await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('（Cozcorrita）')));
+ const nextName=await page.evaluate(()=>window.__utterances.find(u=>u.text.includes('（Cozcorrita）')));
+ assert.ok(nextName.time-endOfName>=135,'name pause was '+(nextName.time-endOfName)+' ms');
+ mark('Latin-script parenthesis is spoken with the 150 ms interval before continuing');
+ await page.locator('#tMore').tap();
+ await page.locator('#tVoice').selectOption('3');
+ await page.locator('#tFast').tap();
+ await page.waitForFunction(()=>window.__utterances.some(u=>u.uri==='mock-yue'&&u.rate===1.15));
+ assert.equal(await page.evaluate(()=>localStorage.getItem('preview-tts-voice')),'mock-yue');
+ mark('voice and rate changes apply during playback and are saved');
+ await page.locator('#tClose').tap();
+ await go('?b=dominic-silos#dominic-silos-c6');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-c6');
+ const speechParagraph=page.locator('#dominic-silos-c6 p').first();
+ await speechParagraph.tap();await page.locator('#tapPop [data-a=say]').tap();
+ await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('西洛斯擔任')));
+ const spoken=await page.evaluate(()=>{window.__speechBoundary(17);return window.__utterances.find(u=>u.text.includes('西洛斯擔任'))});
+ await page.locator('#tPlay').tap();assert.equal(await page.locator('#tPlay').getAttribute('aria-label'),'播放');
+ const resumeFrom=await page.evaluate(()=>window.__utterances.length);
+ await page.locator('#tPlay').tap();await page.waitForFunction(n=>window.__utterances.length>n,resumeFrom);
+ const resumed=await page.evaluate(n=>window.__utterances[n],resumeFrom);
+ assert.ok(resumed.text.length<spoken.text.length&&spoken.text.endsWith(resumed.text));
+ assert.equal(resumed.uri,'mock-yue');assert.equal(resumed.rate,1.15);
+ mark('pause/resume continues at a word boundary with saved voice and speed');
  await page.goto(origin+'?b=adelaide');await page.waitForSelector('#book-adelaide:visible');
  const oldParagraph=page.locator('#book-adelaide .wrap p').filter({hasText:'阿德萊德'}).first();
  const oldPid=await oldParagraph.evaluate(el=>{let h=5381;for(const c of el.textContent.trim().split(''))h=(h*33+c.charCodeAt(0))|0;return(h>>>0).toString(36)});
@@ -87,10 +166,10 @@ try{
  mark('legacy highlight and note stored before the refactor restore');
  await page.goto(origin+'?b=mesmin');await page.waitForSelector('#book-mesmin:visible');
  const paragraph=page.locator('#book-mesmin .wrap p').filter({hasText:'聖梅斯曼約於公元470年'}).first();
- await paragraph.scrollIntoViewIfNeeded();await page.waitForTimeout(300);await paragraph.click();
- await page.locator('#tapPop button[data-a=hl]').click();
+ await paragraph.scrollIntoViewIfNeeded();await page.waitForTimeout(300);await paragraph.tap();
+ await page.locator('#tapPop button[data-a=hl]').tap();
  assert.ok(await paragraph.evaluate(el=>el.classList.contains('hl')));
- await paragraph.click();await page.locator('#tapPop button[data-a=note]').click();
+ await paragraph.tap();await page.locator('#tapPop button[data-a=note]').tap();
  await page.locator('#nbT').fill('測試筆記');await page.locator('#nbSave').click();
  assert.ok(await paragraph.evaluate(el=>el.classList.contains('hasnote')));
  await page.reload();await page.waitForSelector('#book-mesmin:visible');
@@ -100,18 +179,75 @@ try{
  await page.reload();await page.waitForSelector('#book-mesmin:visible');
  await page.waitForSelector('#toast.on');
  assert.match(await page.locator('#toastT').textContent(),/30%/);
- await page.locator('#tNo').click();mark('existing reading-progress keys still restore the resume prompt');
+ await page.locator('#tGo').tap();await waitInView('mesmin-c2');mark('existing reading-progress keys resume at the saved chapter');
  await page.locator('#openSet').click();assert.equal(await page.locator('#openSet').getAttribute('aria-expanded'),'true');
- mark('reading-settings panel still opens');
+ await page.locator('#zl').tap();
+ await page.locator('#papers button[data-p=sepia]').tap();
+ assert.equal(await page.locator('html').getAttribute('data-paper'),'sepia');
+ const zoom=await page.locator('#zv').textContent();
+ await page.reload();await page.waitForSelector('#book-mesmin:visible');
+ assert.equal(await page.locator('html').getAttribute('data-paper'),'sepia');
+ assert.equal(await page.locator('#zv').textContent(),zoom);
+ mark('tap changes reading zoom and paper, both survive reopening');
+ for(const width of [320,390,844]){
+  await page.setViewportSize({width,height:width===844?390:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),String(width));
+  mark('mobile viewport has no horizontal overflow at '+width+' px');
+ }
+ await page.setViewportSize({width:390,height:844});
+ const swipe=async (start,end)=>page.evaluate(({start,end})=>{
+  const surface=document.querySelector('.book:not([hidden]) .wrap h2');
+  for(const [type,x] of [['touchstart',start],['touchmove',end],['touchend',end]]){
+   const event=new Event(type,{bubbles:true,cancelable:true});
+   const point={clientX:x,clientY:250};
+   Object.defineProperty(event,'touches',{value:type==='touchend'?[]:[point]});
+   Object.defineProperty(event,'changedTouches',{value:[point]});
+   surface.dispatchEvent(event);
+  }
+ },{start,end});
+ await swipe(60,320);
+ assert.equal(await page.locator('#openNav').getAttribute('aria-expanded'),'true');
+ await page.locator('#closeNav').tap();
+ await swipe(320,60);
+ assert.equal(await page.locator('#openSet').getAttribute('aria-expanded'),'true');
+ await page.keyboard.press('Escape');
+ mark('simulated horizontal touch gestures open the chapter drawer and settings');
 
  await page.goto(origin+'?b=unknown-slug');await page.waitForFunction(()=>document.body.classList.contains('home'));mark('unknown slug safely falls back');
  await page.route('**/books/mesmin.html',r=>r.fulfill({status:503,body:'offline'}));
- await page.goto(origin+'?b=mesmin');await page.waitForFunction(()=>document.querySelector('#routeStatus').textContent.includes('無法載入'));assert.equal(await page.locator('#homeMain').isVisible(),true);mark('network failure falls back with visible error');
+ await go('?b=mesmin#mesmin-c2');await page.waitForFunction(()=>document.querySelector('#routeMessage').textContent.includes('無法載入'));
+ assert.ok(await page.locator('#homeMain').isVisible());mark('network failure falls back with visible error');
+ const originalLoad=await page.evaluate(()=>performance.timeOrigin);
  await page.unroute('**/books/mesmin.html');
+ await page.locator('#routeRetry').tap();await page.waitForSelector('#book-mesmin:visible');await waitInView('mesmin-c2');
+ assert.equal(await page.evaluate(()=>performance.timeOrigin),originalLoad);
+ assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('solo')),true);
+ mark('retry reopens the original chapter and single-book view without reload');
+ await page.route('**/books/mesmin.html',r=>r.fulfill({body:'<main class="book" id="book-mesmin" data-key="mesmin"><template class="navtpl"></template><script type="application/json" class="recapdata">{</script></main>'}));
+ await go('?b=mesmin');await page.locator('#routeRetry').waitFor({state:'visible'});
+ assert.equal(await page.locator('#book-mesmin').count(),0);
+ await page.unroute('**/books/mesmin.html');await page.locator('#routeRetry').tap();await page.waitForSelector('#book-mesmin:visible');
+ mark('malformed book is rejected before insertion, then can be retried');
+ await page.route('**/catalog.json',r=>r.fulfill({status:503,body:'offline'}));
+ await go('');await page.locator('#routeRetry').waitFor({state:'visible'});
+ assert.match(await page.locator('#routeMessage').textContent(),/書目暫時無法載入/);
+ await page.unroute('**/catalog.json');
+ await page.locator('#routeRetry').tap();await page.waitForSelector('.bookcard[data-key=mesmin]:visible');
+ assert.equal(await page.locator('.bookcard').count(),7);
+ mark('catalog server failure can recover without reloading or duplicating cards');
+ await page.route('**/books/adelaide.html',async r=>{await new Promise(resolve=>setTimeout(resolve,650));await r.continue();});
+ await go('');await page.waitForSelector('.bookcard[data-key=mesmin]:visible');
+ await page.locator('.bookcard[data-key=adelaide]').tap();
+ await page.waitForFunction(()=>document.querySelector('#routeMessage').textContent.includes('阿德萊德'));
+ await page.locator('.bookcard[data-key=mesmin]').tap();
+ await page.waitForSelector('#book-mesmin:visible');await page.waitForSelector('#book-adelaide',{state:'attached'});
+ assert.ok(await page.locator('#book-mesmin').isVisible());assert.ok(!await page.locator('#book-adelaide').isVisible());
+ await page.unroute('**/books/adelaide.html');
+ mark('late response cannot replace the newer book selection');
  await page.setViewportSize({width:1280,height:900});await page.goto(origin+'?b=mesmin');await page.waitForSelector('#book-mesmin:visible');
  assert.equal(await page.locator('#book-mesmin').evaluate(e=>e.scrollWidth<=document.documentElement.clientWidth),true);mark('desktop layout has no horizontal overflow');
  assert.equal(summary.errors.length,0,summary.errors.join('\n'));mark('no browser script errors');
 }finally{
  await browser.close();await new Promise(r=>server.close(r));
- fs.writeFileSync(path.resolve(root,'..','reader-browser-summary.json'),JSON.stringify(summary,null,2));
+ fs.writeFileSync(path.resolve(root,'..','reader-browser-'+engine+'-summary.json'),JSON.stringify(summary,null,2));
 }

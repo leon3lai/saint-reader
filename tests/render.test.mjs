@@ -32,3 +32,16 @@ test('new books remain direct-link only regardless of metadata listed flag',()=>
  assert.match(fs.readFileSync(path.join(root,'sample','index.html'),'utf8'),/\.\.\/\?b=sample/);
  assert.equal(bookNav(null,null),'<span class="bn none"></span><span class="bn none"></span>');
 });
+
+test('render with an existing fragment keeps earlier subsection IDs',()=>{
+ const original=renderBook(text,meta).html.replaceAll('sample-s1','sample-s18');
+ const withSection=text.replace('### 1. 照顧百姓','### 新段落\n\n他拜訪鄰人。\n\n### 1. 照顧百姓');
+ const result=renderBook(withSection,meta,original);
+ assert.match(result.html,/id="sample-s18"[^>]+>1\. 照顧百姓/);
+ assert.match(result.html,/id="sample-s19"[^>]+>新段落/);
+ assert.equal(result.warnings.length,0);
+});
+test('the cover count uses Chinese body characters only',()=>{
+ const source='# 聖人甲（Sample Saint）\n\n## 生平\n\n他於525年出生。\n\n## 史料補充\n\n這裡不計算。\n';
+ assert.equal(renderBook(source,meta).words,7);
+});

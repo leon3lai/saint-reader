@@ -12,7 +12,7 @@
 | 修改閱讀介面 | `index.html`、`assets/reader.css`、`assets/reader.js` 中相關範圍 |
 | 查詢舊版網址 | `<slug>/index.html`（相容轉址） |
 
-首頁不含任何一本傳記正文；開書時只下載該本。只有讀者主動使用跨書搜尋時才按需載入首頁書目中的傳記。原本 `/?b=mesmin#mesmin`、`/#adelaide` 和 `/mesmin/` 等網址保留。書目外的已發布傳記仍可用單本網址閱讀。
+首頁不含任何一本傳記正文；開書時只下載該本。只有讀者主動使用跨書搜尋時才按需載入首頁書目中的傳記。原本 `/?b=mesmin#mesmin`、`/#adelaide` 和 `/mesmin/` 等網址保留。書目外的已發布傳記仍可用單本網址閱讀。章節直達可使用 `/?b=dominic-silos#dominic-silos-c6` 或 `/dominic-silos/#dominic-silos-c6`。載入中斷時可用頁面上的「重試」。
 
 ## 發布單本
 
@@ -25,4 +25,4 @@
 5. `npm run validate`、`npm test`、`npm run test:browser`（需要本機 Chrome 或指定 CHROME_PATH）；使用分支/PR 驗證後再部署。
 6. 新書預設只開放直接網址。**只有 使用者 確認加入正式書目後**，準備 metadata 的 card 欄位，再執行 `node scripts/set-listed.mjs <slug> --confirmed`，工具更新書目與相鄰導覽。不要自動加入首頁。
 
-真正的語音由讀者裝置支援；瀏覽器測試使用無聲語音模擬，不代表實際 iPhone 聲音品質。所有既有書本 HTML 遷移時保持逐字相同，未強制重新生成任何內容。路濟亞既有前情提要為空，驗證工具會提示；不擅自編寫。
+瀏覽器測試使用無聲語音模擬。實際聲音及可選語音取決於讀者裝置。測試預設使用 Chromium，也可在安裝 Playwright WebKit 後執行 `TEST_ENGINE=webkit npm run test:browser`。所有既有書本 HTML 遷移時保持逐字相同，未強制重新生成任何內容。路濟亞既有前情提要為空，驗證工具會提示；不擅自編寫。

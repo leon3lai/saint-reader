@@ -7,8 +7,8 @@
 <meta name="claude:search" content="天主教聖人傳記的中文閱讀網站，首頁列出各位聖人，每一本傳記都排成適合手機閱讀的單頁電子書。上方顯示目前章節與閱讀進度，側邊目錄可展開各章小節並跳轉，閱讀設定可換字體、字級、行距與紙張顏色，並記住每本書讀到的位置。外觀像白底深綠標題、金色細線的靈修小冊子。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
 
+<link rel="preload" href="catalog.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="assets/reader.css">
 </head>
 <body>
@@ -40,7 +40,7 @@
 </section></main>
 
 <div id="main">
-<p id="routeStatus" class="route-status" role="status" aria-live="polite" hidden></p>
+<div id="routeStatus" class="route-status" hidden><span id="routeMessage" role="status" aria-live="polite"></span> <button id="routeRetry" type="button" hidden>重試</button></div>
 
 </div>
 
@@ -73,7 +73,7 @@
 <span class="sh">朗讀方式</span>
 <div class="tog">畫面跟著朗讀位置捲動<button class="sw2" id="tFollow" role="switch" aria-checked="true" aria-label="畫面跟著朗讀位置捲動"></button></div>
 <div class="tog">跳過參考資料<button class="sw2" id="tSkipRefs" role="switch" aria-checked="true" aria-label="跳過參考資料"></button></div>
-<p class="tnote" id="tNote">聲音由手機內建的語音提供，只列出台灣國語的聲音。手機系統只開放基本聲音給網頁使用，Siri 的聲音和另外下載的高品質聲音，網頁都無法使用。</p>
+<p class="tnote" id="tNote">語音由瀏覽器和裝置提供，聲音選單列出網頁可用的中文語音。</p>
 <button class="freset" id="tStop">關閉語音導讀</button>
 </div></div></div>
 </div>

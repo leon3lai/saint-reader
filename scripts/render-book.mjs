@@ -31,13 +31,28 @@ function table(g){
  if(headers.length===2&&/^(項目|名稱|基本資料)$/.test(norm(headers[0].plain)))return '<dl class="facts">'+values.map(r=>'<dt>'+r[0].html+'</dt><dd>'+(r[1]?.html||'')+'</dd>').join('')+'</dl>\n';
  return '<div class="cards">'+values.map(r=>'<div class="card"><b>'+r[0].html+'</b>'+r.slice(1).map((c,i)=>'<p><span>'+esc(headers[i+1]?.plain||'')+'</span>'+c.html+'</p>').join('')+'</div>').join('')+'</div>\n';
 }
-export function renderBook(source,meta){
+function previousSubheadings(html,slug){
+ const known=new Map();
+ let highest=0;
+ for(const [,chapter,section] of html.matchAll(/<section id="([^"]+)">([\s\S]*?)<\/section>/g)){
+  for(const [,id,label] of section.matchAll(/<h3\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h3>/g)){
+   if(!id.startsWith(slug+'-s')||!/^\d+$/.test(id.slice(slug.length+2)))continue;
+   const title=norm(md.utils.unescapeAll(label.replace(/<[^>]+>/g,'')));
+   known.set(chapter+'\n'+title,id);
+   highest=Math.max(highest,+id.slice(slug.length+2));
+  }
+ }
+ return {known,highest};
+}
+export function renderBook(source,meta,previousHtml=''){
  if(!validSlug(meta.slug)||!meta.name||!meta.english||!Array.isArray(meta.coverLines)||!meta.coverLines.length)throw new Error('缺少 slug、中文名、英文名或 coverLines');
  if(!source.trimStart().startsWith('# '))throw new Error('定稿需以一級標題開頭');
  const all=md.parse(source,{}), chapters=[], warnings=[], seenOverrides=new Set();
- let body='',chapter=null,subIndex=0,preludeParas=0,first=true;
- const text=all.filter(t=>t.type==='inline').map(plain).join('');
- const words=(text.match(/[\p{Script=Han}\p{L}\p{N}]/gu)||[]).length;
+ const {known,highest}=previousSubheadings(previousHtml,meta.slug), used=new Set();
+ let body='',chapter=null,subIndex=highest,preludeParas=0,first=true;
+ const text=source.split(/^## (?:史料補充|資料來源|主要參考資料|參考資料)\s*$/m,1)[0];
+ const counted=text.split('\n').filter(line=>!line.startsWith('# ')&&!/^\|\s*(項目|名稱|基本資料)\s*\|/.test(line)).join('\n');
+ const words=(counted.match(/\p{Script=Han}/gu)||[]).length;
  const minutes=Math.max(1,Math.round(words/450));
  const sayAttr=display=>{const k=hash(display),override=meta.sayOverrides?.[k];if(!override)return '';seenOverrides.add(k);return ' data-say="'+esc(override)+'"'};
  const renderBlock=g=>{
@@ -67,7 +82,9 @@ export function renderBook(source,meta){
     chapter={id,title,subs:[]};chapters.push(chapter);
     body+='<section id="'+id+'"><h2 data-nav="'+id+'"'+sayAttr(title)+'>'+inline(token)+'</h2>\n';
    }else if(level===3&&chapter){
-    const id=meta.slug+'-s'+(++subIndex);chapter.subs.push({id,title});
+    const existing=known.get(chapter.id+'\n'+norm(title));
+    const id=existing&&!used.has(existing)?existing:meta.slug+'-s'+(++subIndex);
+    used.add(id);chapter.subs.push({id,title});
     body+='<h3 id="'+id+'" data-nav="'+id+'"'+sayAttr(title)+'>'+inline(token)+'</h3>\n';
    }else body+=renderBlock(g);
   }else body+=renderBlock(g);
@@ -87,7 +104,7 @@ export function renderBook(source,meta){
  const html='<main class="book" id="book-'+meta.slug+'" data-key="'+meta.slug+'" data-name="'+esc(meta.name)+'" data-min="'+minutes+'" hidden>\n'+cover+'\n<div class="wrap">\n'+divNav(nav,'top')+'\n'+toc+'\n'+body+'<p class="end">— 全文完 —</p>\n'+divNav(nav,'bottom')+'\n<p class="end"><a href="#" data-home="1">回到聖人傳記書目</a></p>\n</div>\n'+navtpl+'\n<script type="application/json" class="recapdata">'+jsonForHtml(recap)+'</script>\n</main>\n';
  return {html,minutes,words,chapters,warnings};
 }
-export const redirect=(slug,name)=>'<!DOCTYPE html>\n<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'+esc(name)+'｜聖人傳記</title><meta http-equiv="refresh" content="0;url=../?b='+slug+'"><link rel="canonical" href="../?b='+slug+'"></head><body><p><a href="../?b='+slug+'">開啟'+esc(name)+'</a></p><script>location.replace("../?b='+slug+'")</script></body></html>\n';
+export const redirect=(slug,name)=>'<!DOCTYPE html>\n<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'+esc(name)+'｜聖人傳記</title><meta http-equiv="refresh" content="0;url=../?b='+slug+'"><link rel="canonical" href="../?b='+slug+'"></head><body><p><a href="../?b='+slug+'">開啟'+esc(name)+'</a></p><script>location.replace("../?b='+slug+'"+location.hash)</script></body></html>\n';
 export function publishLocal(root,meta,result){
  if(result.warnings.length)throw new Error('校對未完成，不能寫入正式候選檔：'+result.warnings.join('; '));
  const catalogFile=path.join(root,'catalog.json'),catalog=JSON.parse(fs.readFileSync(catalogFile,'utf8'));
@@ -108,7 +125,9 @@ function main(){
  const argv=process.argv.slice(2),take=n=>argv[argv.indexOf(n)+1];
  if(!argv.includes('--source')||!argv.includes('--meta'))throw new Error('用法：npm run render -- --source <經確認的 Markdown> --meta <metadata.json> [--write]');
  const root=path.resolve(import.meta.dirname,'..'),source=fs.readFileSync(path.resolve(take('--source')),'utf8'),meta=JSON.parse(fs.readFileSync(path.resolve(take('--meta')),'utf8'));
- const result=renderBook(source,meta);
+ if(!validSlug(meta.slug))throw new Error('無效的書本 slug');
+ const prior=path.join(root,'books',meta.slug+'.html');
+ const result=renderBook(source,meta,fs.existsSync(prior)?fs.readFileSync(prior,'utf8'):'');
  if(argv.includes('--write'))publishLocal(root,meta,result);
  else{const dest=path.join(root,'build-preview',meta.slug+'.html');fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,result.html)}
  console.log(JSON.stringify({slug:meta.slug,words:result.words,minutes:result.minutes,chapters:result.chapters.length,warnings:result.warnings,mode:argv.includes('--write')?'local candidate files only':'preview only'},null,2));
