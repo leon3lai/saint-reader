@@ -9,10 +9,13 @@
 | 確認已發布與首頁書目 | `catalog.json`（slug、名稱、listed、閱讀分鐘、卡片） |
 | 修改一位聖人的發布內容 | 私人定稿 Markdown、`books/<slug>.meta.json`，由工具產生 `books/<slug>.html` |
 | 修改共用或單本朗讀發音 | `tts-pronunciation.js`（共用詞與按 slug 的專屬詞；正文不變） |
-| 修改閱讀介面 | `index.html`、`assets/reader.css`、`assets/reader.js` 中相關範圍 |
+| 修改入口、導覽、書目載入與閱讀設定 | `assets/reader.js`，需要改標記或樣式時再讀 `index.html`、`assets/reader.css` |
+| 修改書目篩選、跨書或單本搜尋 | `assets/reader-search.js` |
+| 修改播放、中斷復原、朗讀跟隨、提要或筆記 | `assets/reader-book.js` 的相關區段 |
+| 修改朗讀文字轉換、斷句與間隔 | `assets/reader-speech.js`、`tests/tts-pronunciation.test.cjs` |
 | 查詢舊版網址 | `<slug>/index.html`（相容轉址） |
 
-首頁不含任何一本傳記正文；開書時只下載該本。只有讀者主動使用跨書搜尋時才按需載入首頁書目中的傳記。原本 `/?b=mesmin#mesmin`、`/#adelaide` 和 `/mesmin/` 等網址保留。書目外的已發布傳記仍可用單本網址閱讀。章節直達可使用 `/?b=dominic-silos#dominic-silos-c6` 或 `/dominic-silos/#dominic-silos-c6`。載入中斷時可用頁面上的「重試」。
+首頁只載入入口與搜尋程式。開書時並行下載該本及閱讀控制模組，畫面顯示書本時便可用第一次手勢直接播放。只有讀者主動使用跨書搜尋時才按需載入首頁書目中的傳記。原本 `/?b=mesmin#mesmin`、`/#adelaide` 和 `/mesmin/` 等網址保留。書目外的已發布傳記仍可用單本網址閱讀。章節直達可使用 `/?b=dominic-silos#dominic-silos-c6` 或 `/dominic-silos/#dominic-silos-c6`。載入中斷時可用頁面上的「重試」。
 
 ## 發布單本
 

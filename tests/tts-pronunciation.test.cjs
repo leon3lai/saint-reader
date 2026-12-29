@@ -7,25 +7,19 @@ const assert = require("node:assert/strict");
 
 const root = join(__dirname, "..");
 const dictionary = readFileSync(join(root, "tts-pronunciation.js"), "utf8");
-const html = readFileSync(join(root, "assets", "reader.js"), "utf8");
-const start = html.indexOf("const NAME_GLOSS");
-const end = html.indexOf("const SAY_SEL=", start);
-assert.ok(start >= 0 && end > start);
+const html = readFileSync(join(root, "assets", "reader-book.js"), "utf8");
+const {createSpeechText,splitParts,endsScripture,GAP_SCRIPTURE,endsName,GAP_NAME}=require("../assets/reader-speech.js");
 
 function loadReader({ key = "mesmin", withDictionary = true, instrument = false } = {}) {
-  const window = {};
+  const sandbox = { window: {}, book: { dataset: { key } } };
   const calls = [];
-  const sandbox = { window, book: { dataset: { key } } };
   if (withDictionary) vm.runInNewContext(dictionary, sandbox);
-  if (instrument) {
-    const real = window.SaintPronunciation.apply;
-    window.SaintPronunciation = { apply: (text, key) => {
-      calls.push([text, key]);
-      return real(text, key);
-    }};
-  }
-  vm.runInNewContext(html.slice(start, end) + "\nwindow.reader={sayFix,cleanSpeech};", sandbox);
-  return { ...window.reader, apply: window.SaintPronunciation?.apply, calls, sandbox };
+  const apply = sandbox.window.SaintPronunciation?.apply;
+  const pronounce = (text, slug) => {
+    if (instrument) calls.push([text, slug]);
+    return apply?.(text, slug);
+  };
+  return { ...createSpeechText(()=>sandbox.book.dataset.key,pronounce), apply, calls, sandbox };
 }
 
 function element(tagName, textContent, say, classes = []) {
@@ -83,13 +77,6 @@ test("existing scripture, date, foreign name conversion and fallback are retaine
 });
 
 test("scripture reference remains a separate part followed by 500ms pause", () => {
-  const sandbox = { window: {} };
-  const start = html.indexOf("const MAXP=");
-  const end = html.indexOf("const curItemCh=", start);
-  assert.ok(start >= 0 && end > start);
-  const glossPattern = html.slice(html.indexOf("const NAME_GLOSS"), html.indexOf("const sayFix="));
-  vm.runInNewContext(glossPattern + html.slice(start, end) + "\nwindow.testParts={splitParts,endsScripture,GAP_SCRIPTURE,endsName,GAP_NAME};", sandbox);
-  const { splitParts, endsScripture, GAP_SCRIPTURE } = sandbox.window.testParts;
   const parts = Array.from(splitParts("《路加福音》十二章十一到十二節：你們不要擔心。"));
   assert.equal(parts.length, 2);
   assert.ok(endsScripture.test(parts[0]));
@@ -97,8 +84,8 @@ test("scripture reference remains a separate part followed by 500ms pause", () =
   assert.equal(GAP_SCRIPTURE, 500);
   const nameParts = Array.from(splitParts("塞爾萬（Serván）來自西班牙。"));
   assert.deepEqual(nameParts, ["塞爾萬（Serván）","來自西班牙。"]);
-  assert.ok(sandbox.window.testParts.endsName(nameParts[0]));
-  assert.equal(sandbox.window.testParts.GAP_NAME, 150);
+  assert.ok(endsName(nameParts[0]));
+  assert.equal(GAP_NAME, 150);
   assert.match(html, /!endsScripture\.test\(tts\.parts\[tts\.pi\]\)/);
   assert.match(html, /endsScripture\.test\(prev\)\)later\(GAP_SCRIPTURE\)/);
 });

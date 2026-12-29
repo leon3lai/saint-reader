@@ -32,6 +32,11 @@ try{
  // Never use the owner's speakers or account. Voice calls are recorded by a mock.
  await context.addInitScript(()=>{
   window.__utterances=[];
+  window.__unlockInGesture=[];
+  let gesture=false;
+  for(const event of ['click','touchend'])document.addEventListener(event,e=>{
+   if(e.isTrusted){gesture=true;setTimeout(()=>{gesture=false},0)}
+  },true);
   class U{constructor(text){this.text=text}}
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:U,configurable:true});
   const voices=[
@@ -43,7 +48,7 @@ try{
   ];
   const queue=[];
   const s={speaking:false,paused:false,getVoices:()=>voices.slice(),addEventListener(){},cancel(){queue.length=0;this.speaking=false},pause(){this.paused=true},resume(){this.paused=false},speak(u){
-   if(!u.text.trim())return;
+   if(!u.text.trim()){window.__unlockInGesture.push(gesture);return;}
    window.__utterances.push({text:u.text,lang:u.lang,rate:u.rate,uri:u.voice?.voiceURI,time:performance.now()});
    queue.push(u);
    if(!this.speaking){this.speaking=true;u.onstart?.({})}
@@ -55,19 +60,22 @@ try{
  });
  // Keep offline-ish and no external font, API or telemetry requests.
  await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
- const page=await context.newPage(), requested=[];page.setDefaultTimeout(10000);
+ const page=await context.newPage(), requested=[], scripts=new Set();page.setDefaultTimeout(10000);
  const go=async suffix=>{await page.goto(origin+suffix);};
  const waitInView=id=>page.waitForFunction(id=>{
   const el=document.getElementById(id),r=el?.getBoundingClientRect();
   return !!r&&r.width>0&&r.top>=0&&r.top<window.innerHeight;
  },id);
  page.on('pageerror',e=>summary.errors.push(e.message));
- page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url())});
+ page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
  await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
  assert.equal(await page.locator('.bookcard').count(),7);
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
  assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
  assert.equal(requested.length,0);mark('home loads seven listed cards, zero biography downloads');
+ assert.ok(scripts.has('reader-search.js'));
+ for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(!scripts.has(file),file);
+ mark('cold shelf loads the search module without fetching book controls or speech code');
  const lucyCard=page.locator('.bookcard[data-key=lucy] small').last();
  assert.match(await lucyCard.textContent(),/^閱讀時間約 37 分鐘/);
  await page.locator('.bookcard[data-key="adelaide"]').click();
@@ -146,6 +154,9 @@ try{
  assert.ok((await page.evaluate(()=>window.__utterances.find(u=>u.lang?.startsWith('zh')).lang)).startsWith('zh'));
  assert.ok(await page.locator('#player').evaluate(e=>e.classList.contains('on')||e.classList.contains('open')));
  mark('TTS invokes Taiwanese speech, mock only (no audio)');
+ for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(scripts.has(file),file);
+ assert.deepEqual(await page.evaluate(()=>window.__unlockInGesture),[true]);
+ mark('direct book has speech ready and unlocks during the first trusted gesture');
  await go('?b=dominic-silos#dominic-silos-s15');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-s15');
  const speechOptions=await page.locator('#tVoice').evaluate(el=>el._vs.map(v=>v.voiceURI));
  assert.deepEqual(speechOptions,['mock-tw','mock-tw-2','mock-cn','mock-yue']);
