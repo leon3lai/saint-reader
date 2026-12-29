@@ -30,6 +30,15 @@ test('new books remain direct-link only regardless of metadata listed flag',()=>
  const entry=JSON.parse(fs.readFileSync(path.join(root,'catalog.json'),'utf8')).books[0];
  assert.equal(entry.listed,false);assert.equal(entry.cardHtml,'');
  assert.match(fs.readFileSync(path.join(root,'sample','index.html'),'utf8'),/\.\.\/\?b=sample/);
+ const indexed=JSON.parse(fs.readFileSync(path.join(root,'search','sample.json'),'utf8'));
+ assert.equal(indexed.slug,'sample');
+ assert.ok(indexed.entries.some(([,value])=>value.includes('他照顧百姓')));
+ const updated=renderBook(text.replace('他照顧百姓。','他幫助病人。'),meta);
+ publishLocal(root,meta,updated);
+ const newIndex=JSON.parse(fs.readFileSync(path.join(root,'search','sample.json'),'utf8'));
+ assert.notEqual(newIndex.fragment,indexed.fragment);
+ assert.ok(newIndex.entries.some(([,value])=>value.includes('他幫助病人')));
+
  assert.equal(bookNav(null,null),'<span class="bn none"></span><span class="bn none"></span>');
 });
 
