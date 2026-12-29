@@ -926,7 +926,7 @@ let rateT=0;
 const liveRate=r=>{tts.rate=r;showRate(r);clearTimeout(rateT);rateT=setTimeout(()=>{if(tts.playing&&Math.abs(tts.rate-(tts.uRate||0))>0.001)resumePart()},350)};
 const play=()=>{unlock();$('tNow').style.whiteSpace='';if(!synth){$('tNow').textContent='這個瀏覽器不支援語音朗讀';return}if(!tts.items.length)buildItems();tts.playing=true;document.body.classList.add('playing');status();restartPart();ms()};
 const pause=()=>{if(tts.playing)rememberSpeechOffset();tts.playing=false;stopSpeech();status();ms()};
-const startAt=(el)=>{buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;tts.off=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
+const startAt=(el)=>{handScroll=false;followPart=null;showReturn();buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;tts.off=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
 const setPh=()=>root.style.setProperty('--ph',player.offsetHeight+'px');
 /* the player bar shows as soon as a book opens; reading aloud starts only when a button on it is pressed */

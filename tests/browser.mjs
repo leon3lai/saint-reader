@@ -226,7 +226,10 @@ try{
  await glyphInView(0);
  for(const i of [1,19,38,58]){
   await page.evaluate(i=>window.__speechBoundary(i),i);
-  await glyphInView(i);
+  try{await glyphInView(i)}catch(error){
+   const geometry=await startGlyph.evaluate(el=>({scrollY,paragraphTop:el.parentElement.getBoundingClientRect().top,playerTop:document.querySelector('#player').getBoundingClientRect().top,followPaused:!document.querySelector('#tReturn').hidden}));
+   throw new Error('Glyph '+i+' did not follow: '+JSON.stringify(geometry),{cause:error});
+  }
  }
  mark('large inline paragraph follows actual glyphs through the first utterance');
  const manualPosition=await page.evaluate(()=>{
