@@ -199,7 +199,17 @@ try{
   const span=document.createElement('span');span.textContent=text.slice(0,1);
   el.replaceChildren(span,document.createTextNode(text.slice(1)));
  },fixtureText);
- await followFixture.locator('span').click();await page.locator('#tapPop [data-a=say]').click();
+ const startGlyph=followFixture.locator('span');
+ // Position the glyph before clicking: the reader closes its menu on page scroll.
+ await startGlyph.evaluate(async el=>{
+  const top=el.getBoundingClientRect().top+scrollY-190;
+  scrollTo({top,behavior:'instant'});
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+ const startBox=await startGlyph.boundingBox();
+ assert.ok(startBox&&startBox.y>=65&&startBox.y<300,'start glyph is in the reading area');
+ await page.mouse.click(startBox.x+startBox.width/2,startBox.y+startBox.height/2);
+ await page.locator('#tapPop [data-a=say]').click();
  await page.waitForFunction(()=>window.__utterances[0]?.text.startsWith('春風輕拂山間庭院'));
  const glyphInView=(index)=>page.waitForFunction(i=>{
   const el=document.querySelector('#follow-fixture'),range=document.createRange();
