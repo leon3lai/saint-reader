@@ -57,7 +57,7 @@ try{
   await visible(page,'.bookcard[data-key=mesmin]');
   assert.equal(seen.some(name=>name.startsWith('books/')),false);
   assert.equal(await page.evaluate(()=>!!navigator.serviceWorker),true,'service worker API available on loopback');
-  await go(page,'?b=mesmin#mesmin-c2');
+  await page.locator('.bookcard[data-key=mesmin]').click();
   await visible(page,'#book-mesmin');
   assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),false,'first book opens before install completes');
   holdInstall=false;releaseInstall();
