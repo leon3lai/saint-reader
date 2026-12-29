@@ -9,6 +9,7 @@ on:
       - 'assets/**'
       - 'tts-pronunciation.js'
       - 'books/**'
+      - 'search/**'
       - '*/index.html'
       - 'scripts/**'
       - 'tests/**'

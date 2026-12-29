@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import MarkdownIt from 'markdown-it';
+import {writeIndex} from './search-index.mjs';
+import {execFileSync} from 'node:child_process';
 const md=new MarkdownIt({html:false,linkify:true,typographer:false});
 const esc=md.utils.escapeHtml;
 export const validSlug=s=>typeof s==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
@@ -120,6 +122,9 @@ export function publishLocal(root,meta,result){
  if(!old)fs.writeFileSync(path.join(root,selected.slug,'index.html'),redirect(selected.slug,selected.name));
  if(old)catalog.books[catalog.books.indexOf(old)]=e;else catalog.books.push(e);
  fs.writeFileSync(catalogFile,JSON.stringify(catalog,null,2)+'\n');
+ writeIndex(root,selected.slug);
+ if(fs.existsSync(path.join(root,'scripts','offline-manifest.mjs')))execFileSync(process.execPath,[path.join(root,'scripts','offline-manifest.mjs')]);
+
 }
 function main(){
  const argv=process.argv.slice(2),take=n=>argv[argv.indexOf(n)+1];

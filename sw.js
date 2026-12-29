@@ -1,9 +1,10 @@
 importScripts('./offline-manifest.js');
-const {revision,shell,fragments}=self.READER_RELEASE;
+const {revision,shell,fragments,indexes}=self.READER_RELEASE;
 const base=new URL(self.registration.scope);
 const prefix='saint-reader:'+base.pathname+':';
 const shellName=prefix+'shell:'+revision;
 const booksName=prefix+'books';
+const indexesName=prefix+'indexes';
 const urlFor=path=>new URL(path,base).href;
 const bookKey=(path,digest)=>urlFor(path)+'?offline='+digest;
 const pathOf=url=>url.origin===base.origin&&url.pathname.startsWith(base.pathname)
@@ -34,6 +35,11 @@ self.addEventListener('activate',event=>{
     await Promise.all((await cache.keys()).map(entry=>{
       const url=new URL(entry.url),path=pathOf(url),expected=fragments[path];
       return !expected||entry.url!==bookKey(path,expected)?cache.delete(entry):undefined;
+    }));
+    const idx=await caches.open(indexesName);
+    await Promise.all((await idx.keys()).map(entry=>{
+      const url=new URL(entry.url),path=pathOf(url),expected=indexes[path];
+      return !expected||entry.url!==bookKey(path,expected)?idx.delete(entry):undefined;
     }));
     await self.clients.claim();
   })());
@@ -83,6 +89,18 @@ self.addEventListener('fetch',event=>{
   if(url.search)return;
   if(Object.hasOwn(shell,path)){
     event.respondWith(readShell(path));
+  }else if(Object.hasOwn(indexes,path)){
+    event.respondWith((async()=>{
+      const cache=await caches.open(indexesName);
+      try{
+        const response=await fetch(request,{cache:'no-store'});
+        if(await verified(response,indexes[path])){
+          await cache.put(bookKey(path,indexes[path]),response.clone());
+          return response;
+        }
+      }catch{}
+      return (await cache.match(bookKey(path,indexes[path])))||unavailable('offline');
+    })());
   }else if(Object.hasOwn(fragments,path)){
     event.respondWith(readBook(request,path,fragments[path]));
   }

@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import {writeIndex} from './search-index.mjs';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {cardHtml,bookNav,validSlug} from './render-book.mjs';
 const args=process.argv.slice(2),slug=args[0];
@@ -19,4 +21,6 @@ for(let i=0;i<Math.min(2,listed.length);i++){
  if(meta.navHtml!==nav||!meta.listed){meta.navHtml=nav;meta.listed=true;fs.writeFileSync(metaFile(row.slug),JSON.stringify(meta,null,2)+'\n')}
 }
 fs.writeFileSync(file,JSON.stringify(catalog,null,2)+'\n');
+for(const row of listed.slice(0,2))writeIndex(root,row.slug);
+execFileSync(process.execPath,[path.join(root,'scripts','offline-manifest.mjs')]);
 console.log('已更新本地候選書目與相鄰導覽；尚未推送 GitHub。');

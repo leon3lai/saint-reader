@@ -74,7 +74,8 @@ try{
   await visible(page,'#hq');
   await page.locator('#hq').fill('阿德萊德');
   await visible(page,'#hits .hit');
-  assert.ok(seen.includes('books/adelaide.html'));
+  assert.ok(seen.includes('search/adelaide.json'));
+  assert.ok(!seen.includes('books/adelaide.html'));
   assert.equal(await page.evaluate(async()=>{
     const names=await caches.keys(),cache=await caches.open(names.find(n=>n.endsWith(':books')));
     return (await cache.keys()).some(entry=>entry.url.includes('/adelaide.html'));

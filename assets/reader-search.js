@@ -1,3 +1,4 @@
+import {SEARCH_RELEASE} from './search-manifest.js';
 export const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function createSearch({$,root,glide,closeAll,ensureBook,getBook}){
@@ -11,11 +12,23 @@ const markIn=(root,term)=>{
   const out=[];if(!term)return out;const t=norm(term);
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)||!n.nodeValue.trim()?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
   const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
-  for(const n of nodes){
-    const v=n.nodeValue,lv=norm(v);let i=lv.indexOf(t);if(i<0)continue;
-    const frag=document.createDocumentFragment();let last=0;
-    while(i>=0){frag.append(v.slice(last,i));const m=document.createElement('mark');m.textContent=v.slice(i,i+t.length);frag.append(m);out.push(m);last=i+t.length;i=lv.indexOf(t,last)}
-    frag.append(v.slice(last));n.parentNode.replaceChild(frag,n);
+  const text=nodes.map(node=>node.nodeValue).join(''),lower=norm(text);
+  const hits=[];let at=lower.indexOf(t);
+  while(at>=0){hits.push([at,at+t.length]);at=lower.indexOf(t,at+t.length)}
+  let offset=0;
+  for(const node of nodes){
+    const value=node.nodeValue,start=offset,end=start+value.length;
+    offset=end;
+    const ranges=hits.filter(([a,b])=>a<end&&b>start);
+    if(!ranges.length)continue;
+    const fragment=document.createDocumentFragment();let cursor=0;
+    for(const [a,b] of ranges){
+      const from=Math.max(0,a-start),to=Math.min(value.length,b-start);
+      fragment.append(value.slice(cursor,from));
+      const mark=document.createElement('mark');mark.textContent=value.slice(from,to);
+      fragment.append(mark);out.push(mark);cursor=to;
+    }
+    fragment.append(value.slice(cursor));node.parentNode.replaceChild(fragment,node);
   }
   return out;
 };
@@ -53,7 +66,21 @@ $('fNext').addEventListener('click',()=>showHit(mi+1));
 
 /* ================= search and filters on the shelf ================= */
 const hq=$('hq'),cards=[...document.querySelectorAll('.bookcard')];
-const picked=new Map();
+const cachedIndexes=new Map();
+const getIndex=async key=>{
+ if(cachedIndexes.has(key))return cachedIndexes.get(key);
+ const path='search/'+key+'.json',expected=SEARCH_RELEASE.indexes[path];
+ if(!expected)throw new Error('missing index');
+ const response=await fetch('./'+path);
+ if(!response.ok)throw new Error('index unavailable');
+ const bytes=await response.arrayBuffer();
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(digest!==expected)throw new Error('index version mismatch');
+ const index=JSON.parse(new TextDecoder().decode(bytes));
+ if(index.version!==1||index.slug!==key||index.fragment!==SEARCH_RELEASE.fragments['books/'+key+'.html']||!Array.isArray(index.entries))throw new Error('invalid index');
+ cachedIndexes.set(key,index);
+ return index;
+};
 const chips=[...document.querySelectorAll('.fchip')];
 $('fToggle').addEventListener('click',()=>{const p=$('fpanel'),open=p.hidden;p.hidden=!open;$('fToggle').setAttribute('aria-expanded',open)});
 chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')!=='true');shelfFilter()}));
@@ -79,10 +106,13 @@ const shelfFilter=async()=>{
   const groups=Object.values(sel),n=groups.reduce((a,g)=>a+g.length,0);
   $('fCount').textContent=n?'（'+n+'）':'';
   const hitsBox=$('hits');let html='',shown=0,textHits=0,incomplete=false;
+  const loaded=new Map();
   if(t){
     // Global text search is opt-in; opening the shelf or a book never downloads other books.
     hitsBox.hidden=false;hitsBox.textContent='搜尋已列入書目的傳記…';
-    const results=await Promise.allSettled(cards.filter(c=>groups.every(g=>g.some(x=>c.dataset.tags.split('|').includes(x)))).map(c=>ensureBook(c.dataset.key)));
+    const candidates=cards.filter(c=>groups.every(g=>g.some(x=>c.dataset.tags.split('|').includes(x))));
+    const results=await Promise.allSettled(candidates.map(c=>getIndex(c.dataset.key)));
+    results.forEach((result,i)=>{if(result.status==='fulfilled')loaded.set(candidates[i].dataset.key,result.value)});
     if(generation!==shelfGeneration)return;
     incomplete=results.some(r=>r.status==='rejected');
   }
@@ -90,30 +120,37 @@ const shelfFilter=async()=>{
     const tags=c.dataset.tags.split('|');
     const okTags=groups.every(g=>g.some(x=>tags.includes(x)));
     if(!okTags){c.hidden=true;return}
-    const art=document.getElementById('book-'+c.dataset.key);
+    const index=loaded.get(c.dataset.key);
     let okText=!t,list=[];
     if(t){
       if(norm(c.dataset.meta).includes(t))okText=true;
-      [...(art?.querySelectorAll(BLOCKS)||[])].forEach((el,ix)=>{if(el.closest('.toc,.booknav,.end')||(el.closest('.card')&&!el.classList.contains('card')))return;const tx=el.textContent,i=norm(tx).indexOf(t);if(i>=0)list.push([ix,tx,i,el.closest('section')?.querySelector('h2')?.textContent||''])});
+      for(const [ix,tx,ch] of index?.entries||[]){const i=norm(tx).indexOf(t);if(i>=0)list.push([ix,tx,i,ch])}
       if(list.length)okText=true;
     }
-    const ok=okText;c.hidden=!ok;if(ok)shown++;
+    const ok=okText||(!!t&&!index);c.hidden=!ok;if(ok)shown++;
     if(ok&&t&&list.length){
       textHits+=list.length;
-      html+='<div class="hitbook"><b>'+esc(art.dataset.name)+'<small>內文 '+list.length+' 處</small></b>'+list.slice(0,5).map(([ix,tx,i,ch])=>'<button class="hit" data-k="'+c.dataset.key+'" data-ix="'+ix+'"><small>'+esc(ch)+'</small>'+snippet(tx,i,term.length)+'</button>').join('')+(list.length>5?'<span class="more">還有 '+(list.length-5)+' 處，打開這本書後可用上方的搜尋逐筆查看</span>':'')+'</div>';
+      html+='<div class="hitbook"><b>'+esc(c.querySelector('.btext b').textContent)+'<small>內文 '+list.length+' 處</small></b>'+list.slice(0,5).map(([ix,tx,i,ch])=>'<button class="hit" data-k="'+c.dataset.key+'" data-ix="'+ix+'"><small>'+esc(ch)+'</small>'+snippet(tx,i,term.length)+'</button>').join('')+(list.length>5?'<span class="more">還有 '+(list.length-5)+' 處，打開這本書後可用上方的搜尋逐筆查看</span>':'')+'</div>';
     }
   });
-  $('shelfEmpty').hidden=shown>0;
+  $('shelfEmpty').hidden=shown>0||incomplete;
   $('shelfTitle').textContent=t||n?'書目（'+shown+' 本）':'書目';
   hitsBox.hidden=!html&&!incomplete;hitsBox.innerHTML=(html?'<h3>內文搜尋結果（共 '+textHits+' 處）</h3>'+html:'')+(incomplete?'<p>部分傳記暫時無法搜尋，請稍後重新搜尋。</p>':'');
 };
-$('hits').addEventListener('click',e=>{const b=e.target.closest('.hit');if(!b||$('hits').hidden)return;pendingHit={key:b.dataset.k,ix:+b.dataset.ix,term:hq.value.trim()};location.hash=b.dataset.k});
+$('hits').addEventListener('click',e=>{const b=e.target.closest('.hit');if(!b||$('hits').hidden)return;const key=b.dataset.k,ix=+b.dataset.ix,entry=cachedIndexes.get(key)?.entries.find(item=>item[0]===ix);
+ if(!entry)return;
+ pendingHit={key,ix,text:entry[1],term:hq.value.trim()};location.hash=b.dataset.k});
 
 const openPending=()=>{
   const book=getBook();
   if(!book||pendingHit?.key!==book.dataset.key)return false;
-  const {ix,term}=pendingHit;pendingHit=null;
+  const {ix,text,term}=pendingHit;pendingHit=null;
   const el=book.querySelectorAll(BLOCKS)[ix];
+  if(!el||el.textContent!==text){
+    $('routeMessage').textContent='搜尋結果與傳記版本不一致，請重新搜尋。';
+    $('routeStatus').hidden=false;
+    return true;
+  }
   setTimeout(()=>{if(getBook()===book)openFind(term,el)},50);
   return true;
 };
