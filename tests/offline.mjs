@@ -132,15 +132,30 @@ try{
   next.on('pageerror',error=>errors.push(error.message));
   await go(next);
   await next.waitForFunction(async n=>{
+    const service=navigator.serviceWorker;
+    const registration=await service.getRegistration();
+    const controller=service.controller;
+    if(!controller||controller!==registration?.active||controller.state!=='activated'||registration.waiting)return false;
     const names=await caches.keys();
-    return !!navigator.serviceWorker.controller&&names.some(name=>name.endsWith(n))&&
-      names.filter(name=>name.includes(':shell:')).length===1;
+    if(!names.some(name=>name.endsWith(n))||names.filter(name=>name.includes(':shell:')).length!==1)return false;
+    const saved=await caches.open(names.find(name=>name.endsWith(':books')));
+    return !(await saved.keys()).some(entry=>entry.url.includes('/mesmin.html'));
   },revision);
   cutNetwork=true;await context.setOffline(true);
   await go(next,'?b=adelaide');
   await visible(next,'#book-adelaide');
   await go(next,'?b=mesmin#mesmin-c2');
-  await next.waitForFunction(()=>document.querySelector('#routeMessage').textContent.includes('尚未儲存'));
+  try{await next.waitForFunction(()=>document.querySelector('#routeMessage').textContent.includes('尚未儲存'))}
+  catch(error){
+    const state=await next.evaluate(()=>({
+      route:document.querySelector('#routeMessage').textContent,
+      notice:document.querySelector('#offlineNotice').textContent,
+      online:navigator.onLine,
+      visibleBook:document.querySelector('.book:not([hidden])')?.id||null,
+      controller:navigator.serviceWorker.controller?.state
+    }));
+    throw new Error('Updated offline route: '+JSON.stringify(state),{cause:error});
+  }
   assert.equal(await next.evaluate(async()=>{
     const names=await caches.keys(),cache=await caches.open(names.find(n=>n.endsWith(':books')));
     return (await cache.keys()).some(entry=>entry.url.includes('/mesmin.html'));
