@@ -39,6 +39,23 @@ self.addEventListener('activate',event=>{
   })());
 });
 
+// Storage may be evicted while the service worker is still registered.
+const readShell=async(path,navigation=false)=>{
+  const url=urlFor(path);
+  try{
+    const cache=await caches.open(shellName);
+    const cached=await cache.match(url);
+    if(cached)return cached;
+    const response=await fetch(url,{cache:'no-store'});
+    if(await verified(response,shell[path])){
+      await cache.put(url,response.clone());
+      return response;
+    }
+  }catch{}
+  return navigation?new Response('離線介面尚未儲存或已被清除。請重新連線後重開本站。',{
+    status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}
+  }):unavailable('release');
+};
 const unavailable=(reason)=>new Response('',{status:503,headers:{'X-Reader-Unavailable':reason}});
 const readBook=async(request,path,expected)=>{
   let reason='offline';
@@ -59,13 +76,13 @@ self.addEventListener('fetch',event=>{
     const entry=path===''?'index.html':path.replace(/\/?$/,'/index.html');
     const nav=Object.hasOwn(shell,path)&&path.endsWith('index.html')?path:entry;
     if(Object.hasOwn(shell,nav)){
-      event.respondWith(caches.open(shellName).then(cache=>cache.match(urlFor(nav))).then(response=>response||unavailable('release')));
+      event.respondWith(readShell(nav,true));
     }
     return;
   }
   if(url.search)return;
   if(Object.hasOwn(shell,path)){
-    event.respondWith(caches.open(shellName).then(cache=>cache.match(urlFor(path))).then(response=>response||unavailable('release')));
+    event.respondWith(readShell(path));
   }else if(Object.hasOwn(fragments,path)){
     event.respondWith(readBook(request,path,fragments[path]));
   }

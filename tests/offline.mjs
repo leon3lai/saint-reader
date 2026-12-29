@@ -150,6 +150,18 @@ try{
   await next.waitForFunction(()=>document.querySelector('#offlineNotice').textContent.includes('已儲存'));
   assert.deepEqual(errors,[]);
   mark('valid update waits for open tabs, reclaims old shells and revised books while retaining unchanged books');
+  // The browser may clear cached resources while retaining the registration.
+  await next.evaluate(async()=>{
+    const names=await caches.keys();
+    await Promise.all(names.filter(name=>name.includes(':shell:')).map(name=>caches.delete(name)));
+  });
+  await go(next);
+  await visible(next,'.bookcard[data-key=mesmin]');
+  assert.equal(await next.evaluate(async()=>{
+    const names=await caches.keys(),cache=await caches.open(names.find(n=>n.includes(':shell:')));
+    return (await cache.keys()).some(entry=>entry.url.endsWith('/index.html'));
+  }),true);
+  mark('an evicted shell is restored from verified resources when online');
   await context.close();
 }finally{
   holdInstall=false;releaseInstall();
