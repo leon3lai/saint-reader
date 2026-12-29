@@ -191,6 +191,10 @@ try{
  // Exercise real glyph rectangles in a long paragraph with inline markup.
  await go('?b=dominic-silos#dominic-silos-c6');await page.waitForSelector('#book-dominic-silos:visible');
  await page.setViewportSize({width:350,height:550});
+ await page.locator('#book-dominic-silos .startlisten').click();
+ await page.waitForFunction(()=>window.__utterances.length>0);
+ await page.locator('#tPlay').click();
+ await page.evaluate(()=>{window.__utterances.length=0});
  const followFixture=page.locator('#dominic-silos-c6 p').first();
  const fixtureText='春風輕拂山間庭院'.repeat(16)+'。';
  await followFixture.evaluate((el,text)=>{
@@ -200,7 +204,7 @@ try{
   el.replaceChildren(span,document.createTextNode(text.slice(1)));
  },fixtureText);
  const startGlyph=followFixture.locator('span');
- // Position the glyph before clicking: the reader closes its menu on page scroll.
+ // Open the player first, then choose a paragraph directly in the reading view.
  await startGlyph.evaluate(async el=>{
   const top=el.getBoundingClientRect().top+scrollY-190;
   scrollTo({top,behavior:'instant'});
@@ -209,7 +213,6 @@ try{
  const startBox=await startGlyph.boundingBox();
  assert.ok(startBox&&startBox.y>=65&&startBox.y<300,'start glyph is in the reading area');
  await page.mouse.click(startBox.x+startBox.width/2,startBox.y+startBox.height/2);
- await page.locator('#tapPop [data-a=say]').click();
  await page.waitForFunction(()=>window.__utterances[0]?.text.startsWith('春風輕拂山間庭院'));
  const glyphInView=(index)=>page.waitForFunction(i=>{
   const el=document.querySelector('#follow-fixture'),range=document.createRange();
