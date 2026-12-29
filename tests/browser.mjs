@@ -134,6 +134,12 @@ try{
  await page.locator('#book-mesmin .booknav.top a.next').click();await page.waitForSelector('#book-adelaide:visible');
  await page.locator('#book-adelaide .booknav.top a.prev').click();await page.waitForSelector('#book-mesmin:visible');
  mark('Mesmin first, latest summary and adjacent navigation retained');
+ const quote=page.locator('#book-mesmin blockquote').first();
+ assert.ok(await quote.count(),'fixture includes dialogue');
+ assert.equal(await quote.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ const activeQuoteBackground=await quote.evaluate(el=>{el.classList.add('speaking');const c=getComputedStyle(el).backgroundColor;el.classList.remove('speaking');return c});
+ assert.notEqual(activeQuoteBackground,'rgba(0, 0, 0, 0)');
+ mark('dialogue has a border but no static highlight, unlike active speech');
  await page.goto(origin+'mesmin/');await page.waitForSelector('#book-mesmin:visible');mark('existing /mesmin/ redirect works');
  await page.locator('#book-mesmin .startlisten').click();
  await page.waitForFunction(()=>window.__utterances.some(u=>u.lang?.startsWith('zh')));
