@@ -67,6 +67,8 @@ try{
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
  assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
  assert.equal(requested.length,0);mark('home loads seven listed cards, zero biography downloads');
+ const lucyCard=page.locator('.bookcard[data-key=lucy] small').last();
+ assert.match(await lucyCard.textContent(),/^閱讀時間約 37 分鐘/);
  await page.locator('.bookcard[data-key="adelaide"]').click();
  await page.waitForSelector('#book-adelaide:visible');
  assert.equal(requested.length,1);
@@ -99,6 +101,10 @@ try{
    await page.goto('about:blank');
    requested.length=0;await go(suffix);await page.waitForSelector('#book-'+entry.slug+':visible');
    assert.equal(await page.locator('#book-'+entry.slug+' h1').textContent(),entry.name);
+   if(entry.slug==='lucy'&&label==='direct book'){
+    assert.match(await page.locator('#book-lucy .cover .time').textContent(),/閱讀時間約 37 分鐘$/);
+    mark('Lucy shelf and cover both show 37 minutes');
+   }
    assert.equal(await page.locator('.book:visible').count(),1);
    assert.equal(requested.length,1);
    assert.ok(await page.locator('#dlist a[data-to]').count()>0);

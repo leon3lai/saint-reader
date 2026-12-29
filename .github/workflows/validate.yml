@@ -27,3 +27,25 @@ jobs:
       - run: npm ci
       - run: npm run validate
       - run: npm test
+
+  browser:
+    if: github.event_name == 'pull_request'
+    name: Browser regression (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      TEST_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install the locked browser and system dependencies
+        run: npm exec -- playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser
