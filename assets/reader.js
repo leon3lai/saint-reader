@@ -1,7 +1,9 @@
+import {createOffline} from './reader-offline.js';
 import {createSearch,esc} from './reader-search.js';
 
 ;(async()=>{
 const root=document.documentElement,$=id=>document.getElementById(id);
+const offline=createOffline($('offlineNotice'));
 const routeStatus=$('routeStatus'),routeMessage=$('routeMessage'),routeRetry=$('routeRetry');
 const showRouteStatus=(message,retry=null)=>{
   routeStatus.hidden=!message;
@@ -39,21 +41,23 @@ const loadCatalog=async()=>{
   }
 };
 const {bookIndex,listed}=await loadCatalog();
-const loadingBooks=new Map();
+const loadingBooks=new Map(),bookSources=new WeakMap();
 const ensureBook=key=>{
   if(!bookIndex.has(key))return Promise.resolve(null);
   const existing=$('book-'+key);if(existing)return Promise.resolve(existing);
   if(loadingBooks.has(key))return loadingBooks.get(key);
   const promise=(async()=>{
     const response=await fetch('./'+bookIndex.get(key).fragment);
-    if(!response.ok)throw new Error('book unavailable');
+    if(!response.ok)throw new Error(response.headers.get('X-Reader-Unavailable')||'network');
+    const bytes=await response.arrayBuffer();
     const template=document.createElement('template');
-    template.innerHTML=await response.text();
+    template.innerHTML=new TextDecoder().decode(bytes);
     const node=template.content.firstElementChild;
     if(!node||template.content.children.length!==1||!node.matches('main.book')||node.dataset.key!==key||node.id!=='book-'+key||!node.querySelector('.navtpl')||!node.querySelector('.recapdata'))throw new Error('book invalid');
     const recap=JSON.parse(node.querySelector('.recapdata').textContent);
     if(!recap||typeof recap!=='object'||Array.isArray(recap))throw new Error('book recap invalid');
     node.hidden=true;
+    bookSources.set(node,{bytes,cached:response.headers.has('X-Reader-Offline')});
     $('main').append(node);
     return node;
   })().finally(()=>loadingBooks.delete(key));
@@ -223,24 +227,32 @@ const loadReading=()=>readingLoad??=(Promise.all([
 let routeGeneration=0;
 const route=async()=>{
   const generation=++routeGeneration;
-  closeAll();toast.classList.remove('on');
+  closeAll();toast.classList.remove('on');offline.clear();
   search.closeFind();reading?.close();
   document.getElementById('player').classList.remove('on','open');document.body.classList.remove('barshown');
   const {key,anchor,solo}=routeTarget();
-  let next=null,unavailable=false;
+  let next=null,unavailable=null;
   if(key){
     showRouteStatus('載入 '+bookIndex.get(key).name+'…');
-    try{[next]=await Promise.all([ensureBook(key),loadReading()])}catch{unavailable=true}
+    try{[next]=await Promise.all([ensureBook(key),loadReading()])}catch(error){unavailable=error.message||'network'}
     if(generation!==routeGeneration)return;
   }
-  showRouteStatus(unavailable?'這本傳記暫時無法載入。':'',unavailable?route:null);
+  const offlineMiss=unavailable&&(!navigator.onLine||unavailable==='offline');
+  const errorMessage=offlineMiss?'這本傳記尚未儲存供離線閱讀。請在連線後重試。':
+    unavailable==='release'?'這本傳記已有新版。請關閉本站分頁後重新開啟。':
+      unavailable?'這本傳記暫時無法載入。':'';
+  showRouteStatus(errorMessage,unavailable?route:null);
   document.body.classList.toggle('solo',solo&&!!next);
 
   document.querySelectorAll('.book').forEach(a=>a.hidden=a!==next);
   $('home').hidden=!!next;$('homeMain').hidden=!!next;
   book=next;curId=null;curCh='';if(window.__fillVoices)window.__fillVoices();
   document.body.classList.toggle('reading',!!book);document.body.classList.toggle('home',!book);
-  if(book){reading.prepareBook(book);reading.showBar()}
+  if(book){
+    reading.prepareBook(book);reading.showBar();
+    const source=bookSources.get(book);
+    if(source)offline.save(bookIndex.get(key).fragment,source.bytes,source.cached);
+  }
   if(book){
     dlist.innerHTML=book.querySelector('.navtpl').innerHTML;
     $('dbooks').innerHTML=book.querySelector('.booknav').innerHTML.replace(/‹ 上一位聖人/g,'<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg><span>上一位</span>').replace(/下一位聖人 ›/g,'<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg><span>下一位</span>');

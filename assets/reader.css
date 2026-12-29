@@ -368,3 +368,5 @@ body.home .fabs{display:none}
 
 /* Follow owns the scroll anchor during playback, including after text reflow. */
 html:has(body.playing){overflow-anchor:none}
+
+.offline-notice{margin:.5em auto;font-size:.8rem}

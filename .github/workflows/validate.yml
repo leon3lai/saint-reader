@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'sw.js'
+      - 'offline-manifest.js'
       - 'catalog.json'
       - 'assets/**'
       - 'tts-pronunciation.js'

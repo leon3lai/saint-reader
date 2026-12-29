@@ -28,7 +28,7 @@ const browser=engine==='webkit'?await webkit.launch({headless:true}):
 const summary={checks:[],errors:[]};
 const mark=(name)=>{summary.checks.push(name);console.log('PASS',name)};
 try{
- const context=await browser.newContext({...devices[engine==='webkit'?'iPhone 13':'Pixel 7'],reducedMotion:'reduce'});
+ const context=await browser.newContext({...devices[engine==='webkit'?'iPhone 13':'Pixel 7'],reducedMotion:'reduce',serviceWorkers:'block'});
  // Never use the owner's speakers or account. Voice calls are recorded by a mock.
  await context.addInitScript(()=>{
   window.__utterances=[];
