@@ -393,7 +393,13 @@ $('fToggle').addEventListener('click',()=>{const p=$('fpanel'),open=p.hidden;p.h
 chips.forEach(c=>c.addEventListener('click',()=>{c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')!=='true');shelfFilter()}));
 $('fReset').addEventListener('click',()=>{chips.forEach(c=>c.setAttribute('aria-pressed','false'));shelfFilter()});
 $('hqClear').addEventListener('click',()=>{hq.value='';shelfFilter();hq.focus()});
-let hT=0;hq.addEventListener('input',()=>{clearTimeout(hT);hT=setTimeout(shelfFilter,200)});
+let hT=0;hq.addEventListener('input',()=>{
+  clearTimeout(hT);shelfGeneration++;
+  // Invalidate pending responses immediately, not after the debounce delay.
+  const hits=$('hits');hits.hidden=true;hits.replaceChildren();
+  $('hqClear').hidden=!hq.value.trim();
+  hT=setTimeout(shelfFilter,200);
+});
 hq.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();hq.blur()}});
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const snippet=(text,i,len)=>{const a=Math.max(0,i-22),b=Math.min(text.length,i+len+40);return (a>0?'…':'')+esc(text.slice(a,i))+'<mark>'+esc(text.slice(i,i+len))+'</mark>'+esc(text.slice(i+len,b))+(b<text.length?'…':'')};
@@ -418,6 +424,7 @@ const shelfFilter=async()=>{
   cards.forEach(c=>{
     const tags=c.dataset.tags.split('|');
     const okTags=groups.every(g=>g.some(x=>tags.includes(x)));
+    if(!okTags){c.hidden=true;return}
     const art=document.getElementById('book-'+c.dataset.key);
     let okText=!t,list=[];
     if(t){
@@ -425,7 +432,7 @@ const shelfFilter=async()=>{
       [...(art?.querySelectorAll(BLOCKS)||[])].forEach((el,ix)=>{if(el.closest('.toc,.booknav,.end')||(el.closest('.card')&&!el.classList.contains('card')))return;const tx=el.textContent,i=norm(tx).indexOf(t);if(i>=0)list.push([ix,tx,i,el.closest('section')?.querySelector('h2')?.textContent||''])});
       if(list.length)okText=true;
     }
-    const ok=okTags&&okText;c.hidden=!ok;if(ok)shown++;
+    const ok=okText;c.hidden=!ok;if(ok)shown++;
     if(ok&&t&&list.length){
       textHits+=list.length;
       html+='<div class="hitbook"><b>'+esc(art.dataset.name)+'<small>內文 '+list.length+' 處</small></b>'+list.slice(0,5).map(([ix,tx,i,ch])=>'<button class="hit" data-k="'+c.dataset.key+'" data-ix="'+ix+'"><small>'+esc(ch)+'</small>'+snippet(tx,i,term.length)+'</button>').join('')+(list.length>5?'<span class="more">還有 '+(list.length-5)+' 處，打開這本書後可用上方的搜尋逐筆查看</span>':'')+'</div>';
@@ -435,7 +442,7 @@ const shelfFilter=async()=>{
   $('shelfTitle').textContent=t||n?'書目（'+shown+' 本）':'書目';
   hitsBox.hidden=!html&&!incomplete;hitsBox.innerHTML=(html?'<h3>內文搜尋結果（共 '+textHits+' 處）</h3>'+html:'')+(incomplete?'<p>部分傳記暫時無法搜尋，請稍後重新搜尋。</p>':'');
 };
-$('hits').addEventListener('click',e=>{const b=e.target.closest('.hit');if(!b)return;pendingHit={key:b.dataset.k,ix:+b.dataset.ix,term:hq.value.trim()};location.hash=b.dataset.k});
+$('hits').addEventListener('click',e=>{const b=e.target.closest('.hit');if(!b||$('hits').hidden)return;pendingHit={key:b.dataset.k,ix:+b.dataset.ix,term:hq.value.trim()};location.hash=b.dataset.k});
 
 /* ================= voice reading ================= */
 const synth=window.speechSynthesis;
