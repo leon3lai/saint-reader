@@ -86,6 +86,14 @@ try{
  assert.ok(await page.locator('#hits .hit').count()>0);
  assert.deepEqual([...new Set(requested.map(url=>new URL(url).pathname.split('/').at(-1)))].sort(),catalog.books.filter(b=>b.listed).map(b=>b.slug+'.html').sort());
  mark('global text search loads listed biographies only on demand');
+ const clearedImmediately=await page.evaluate(()=>{
+   const hq=document.getElementById('hq');hq.value='';hq.dispatchEvent(new Event('input',{bubbles:true}));
+   return document.getElementById('hits').hidden&&!document.querySelector('#hits .hit');
+ });
+ assert.ok(clearedImmediately,'outdated search hits must disappear before debounce');
+ await page.waitForFunction(()=>document.getElementById('shelfTitle').textContent==='書目');
+ await page.locator('#hq').fill('玫瑰');await page.waitForFunction(()=>document.querySelector('#hits h3')?.textContent.includes('內文搜尋結果'));
+ mark('changing search immediately invalidates older clickable results');
  await page.locator('#hits .hit').first().click();await page.waitForFunction(()=>document.body.classList.contains('reading'));await page.waitForSelector('#findbar.on');mark('global search hit jumps to the passage');
  for(const entry of catalog.books){
   for(const [label,suffix,solo,chapter] of [
