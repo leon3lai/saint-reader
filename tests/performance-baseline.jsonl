@@ -1,0 +1,6 @@
+{"key":"main shelf","ready":3909,"firstPaint":3620,"catalogStart":null,"requests":2,"fragments":0,"total":601138,"gzip":201119,"index":598186,"samples":[4945,3921,3909,2030,2498,4550,1926]}
+{"key":"main book","ready":2437,"firstPaint":2488,"catalogStart":null,"requests":2,"fragments":0,"total":601138,"gzip":201119,"index":598186,"samples":[2437,4609,6224,2078,2092,2228,2956]}
+{"key":"draft shelf","ready":1224,"firstPaint":916,"catalogStart":516,"requests":5,"fragments":0,"total":142101,"gzip":43586,"index":15623,"samples":[2271,1224,3112,1072,1293,705,730]}
+{"key":"draft book","ready":2498,"firstPaint":1152,"catalogStart":797,"requests":6,"fragments":1,"total":187277,"gzip":60474,"index":15623,"samples":[5723,4558,2498,1744,2666,1204,1226]}
+{"key":"revised shelf","ready":619,"firstPaint":636,"catalogStart":165,"requests":5,"fragments":0,"total":145929,"gzip":44567,"index":15558,"samples":[909,619,498,651,551,645,555]}
+{"key":"revised book","ready":1345,"firstPaint":692,"catalogStart":155,"requests":6,"fragments":1,"total":191105,"gzip":61455,"index":15558,"samples":[3481,2923,1345,1515,1145,909,1329]}

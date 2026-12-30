@@ -1,4 +1,3 @@
-import {SEARCH_RELEASE} from './search-manifest.js';
 export const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function createSearch({$,root,glide,closeAll,ensureBook,getBook}){
@@ -99,8 +98,23 @@ const getIndex=key=>{
  }
  return pendingIndexes.get(key);
 };
+let pendingRelease;
+const readRelease=async()=>{
+ const response=await fetch(new URL('./search-manifest.js',import.meta.url));
+ if(!response.ok)throw new Error('search release unavailable');
+ const text=(await response.text()).trim(),prefix='export const SEARCH_RELEASE = ';
+ if(!text.startsWith(prefix)||!text.endsWith(';'))throw new Error('invalid search release');
+ const release=JSON.parse(text.slice(prefix.length,-1));
+ if(!release.indexes||!release.fragments)throw new Error('invalid search release');
+ return release;
+};
+const getRelease=()=>pendingRelease??=(readRelease().catch(error=>{
+ pendingRelease=undefined;
+ throw error;
+}));
 const downloadIndex=async key=>{
- const path='search/'+key+'.json',expected=SEARCH_RELEASE.indexes[path];
+ const release=await getRelease();
+ const path='search/'+key+'.json',expected=release.indexes[path];
  if(!expected)throw new Error('missing index');
  const response=await fetch('./'+path);
  if(!response.ok)throw new Error('index unavailable');
@@ -108,7 +122,7 @@ const downloadIndex=async key=>{
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
  if(digest!==expected)throw new Error('index version mismatch');
  const index=JSON.parse(new TextDecoder().decode(bytes));
- if(index.version!==1||index.slug!==key||index.fragment!==SEARCH_RELEASE.fragments['books/'+key+'.html']||!Array.isArray(index.entries))throw new Error('invalid index');
+ if(index.version!==1||index.slug!==key||index.fragment!==release.fragments['books/'+key+'.html']||!Array.isArray(index.entries))throw new Error('invalid index');
  cachedIndexes.set(key,index);
  return index;
 };

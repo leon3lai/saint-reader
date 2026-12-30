@@ -1,0 +1,67 @@
+name: Validate reader
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'offline-manifest.js'
+      - 'catalog.json'
+      - 'assets/**'
+      - 'tts-pronunciation.js'
+      - 'books/**'
+      - 'search/**'
+      - '*/index.html'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/validate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm test
+
+  windows-standalone:
+    name: Standalone tools (Windows, Node 24)
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/install-standalone.test.mjs tests/publish-one.test.mjs
+
+  browser:
+    if: github.event_name == 'pull_request'
+    name: Browser regression (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      TEST_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install the locked browser and system dependencies
+        run: npm exec -- playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser

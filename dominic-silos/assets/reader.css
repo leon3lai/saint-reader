@@ -110,6 +110,7 @@ button{font:inherit;color:inherit}
 
 
 
+.book{overflow-wrap:anywhere}
 .wrap{max-width:36em;margin:0 auto;padding:0 1.1em 7em}
 .toc{margin:1.6em 0 0;border:1px solid var(--line);border-radius:10px;padding:.2em 1em}
 .toc summary{cursor:pointer;padding:.7em 0;font-weight:600;color:var(--green)}
@@ -236,7 +237,7 @@ body.home .where{padding-left:10px}
 .pnow{display:flex;align-items:center;gap:8px;margin:0 2px 6px;min-height:20px}
 .pnow span{flex:1;font-size:.8em;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pnow b{font-size:.75em;color:var(--green);font-weight:600;flex:none}
-.pclose{flex:none;width:36px;height:32px;margin:-6px -4px -6px 0;border:0;background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}.pclose svg{width:18px;height:18px}
+.pclose{flex:none;width:44px;height:44px;margin:-6px -4px -6px 0;border:0;background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}.pclose svg{width:18px;height:18px}
 .pctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center}
 .pctl button{width:52px;height:48px;border:0;border-radius:12px;background:none;color:var(--green);cursor:pointer;display:grid;place-items:center;font-size:.85em}
 .pctl button svg{width:24px;height:24px}
@@ -251,7 +252,7 @@ body.home .where{padding-left:10px}
 .rrow input::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
 .rrow input::-moz-range-progress{height:6px;border-radius:3px;background:var(--green)}
 .rrow input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--bg);border:2px solid var(--green)}
-.rstep{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--green);font-size:1.1em;cursor:pointer;display:grid;place-items:center}
+.rstep{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--green);font-size:1.1em;cursor:pointer;display:grid;place-items:center}
 #tRateV{flex:none;min-width:3.4em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--green)}
 .player:not(.open){padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.player:not(.open) .pnow{display:none}
 .pmore{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s}
@@ -259,6 +260,11 @@ body.home .where{padding-left:10px}
 .pmore>div{overflow:hidden}
 .player{overscroll-behavior:contain}
 .pset{padding:6px 2px 4px;max-height:55vh;overflow-y:auto}
+@media (max-height:420px){
+  /* Keep at least one enlarged line clear above the expanded player. */
+  .player.open{max-height:calc(100dvh - 124px);overflow-y:auto}
+  .player.open .pset{max-height:none;overflow:visible}
+}
 .pset .sh{margin:12px 0 6px}
 .pset .seg>*{font-size:min(.93em,14px);padding:6px 2px}
 .findbar .ib{width:40px}
@@ -371,6 +377,5 @@ html:has(body.playing){overflow-anchor:none}
 
 .offline-notice{margin:.5em auto;font-size:.8rem}
 
-/* Keep the saved highlight visible under a live speech highlight. */
-#book-dominic-silos .wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}
 #home,#homeMain{display:none}
+.wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}

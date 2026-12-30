@@ -1,6 +1,6 @@
 import {createSpeechText,splitParts,endsName,endsScripture,GAP_SENT,GAP_PARA,GAP_HEAD,GAP_QUOTE,GAP_NAME,GAP_SCRIPTURE,gapMs} from './reader-speech.js';
 
-export function createBookReader({$,root,glide,closeAll,esc,get,put,placeOf,posKey,posOf,snipOf,chOf,anchor,scrim,getBook,getReadable,toast,showToast}){
+export function createBookReader({$,root,glide,closeAll,esc,get,put,placeOf,posKey,posOf,snipOf,chOf,anchor,getBook,getReadable,toast,showToast,openRecapPanel,closeRecapPanel}){
 const {sayFix,cleanSpeech}=createSpeechText(()=>getBook()?.dataset.key,(text,key)=>window.SaintPronunciation?.apply(text,key));
 window.__sayFix=sayFix;
 /* ================= voice reading ================= */
@@ -418,13 +418,12 @@ addEventListener('resize',()=>{if(tts.on)setPh()});
 if(!synth){$('tNote').textContent='這個瀏覽器不支援語音朗讀。請改用手機內建的 Safari 或 Chrome 打開本頁。'}
 
 /* ================= recap: what have I read so far? ================= */
-const recapBox=$('recap');
 let sampleFn=null;
 (async()=>{try{if(window.claude&&typeof window.claude.use==='function'){sampleFn=await window.claude.use('sample')}}catch(e){sampleFn=null}})();
 const recapData=b=>{if(!b._recap){try{b._recap=JSON.parse(b.querySelector('.recapdata').textContent)}catch(e){b._recap={}}}return b._recap};
 const before=(a,b)=>!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
 let recapCtx=null;
-const openRecap=(el,fromSaved)=>{
+const openRecap=(el,fromSaved,trigger)=>{
   if(!getBook())return;
   if(!el)el=anchor()[0]||getBook().querySelector('.wrap h2');
   const data=recapData(getBook());
@@ -453,13 +452,11 @@ const openRecap=(el,fromSaved)=>{
   $('rAi').hidden=!sampleFn;$('rAi').disabled=false;$('rAi').textContent='用 AI 把前面的內容整理成一段話';
   $('rSpeak').textContent='朗讀提要';
   recapCtx={el,fromSaved,done:doneWith,cur,passedSubs,curTitle};
-  closeAll();scrim.classList.add('on');recapBox.classList.add('on');setTimeout(()=>$('rClose').focus({preventScroll:true}),260);
+  openRecapPanel(trigger);
 };
-const closeRecap=()=>{if(window.__recapSpeaking&&synth){synth.cancel();window.__recapSpeaking=false}recapBox.classList.remove('on');scrim.classList.remove('on')};
-$('rClose').addEventListener('click',closeRecap);
-scrim.addEventListener('click',()=>{if(recapBox.classList.contains('on'))closeRecap()});
-$('rGo').addEventListener('click',()=>{const c=recapCtx;closeRecap();if(c&&c.fromSaved)setTimeout(()=>c.el.scrollIntoView({block:'start',behavior:glide}),150)});
-$('dRecap').addEventListener('click',()=>openRecap(null,false));
+$('rClose').addEventListener('click',()=>closeRecapPanel());
+$('rGo').addEventListener('click',()=>{const c=recapCtx;closeRecapPanel(false);if(c&&c.fromSaved)setTimeout(()=>c.el.scrollIntoView({block:'start',behavior:glide}),150)});
+$('dRecap').addEventListener('click',e=>openRecap(null,false,e.currentTarget));
 /* read the recap aloud with the same voice settings as the reader */
 $('rSpeak').addEventListener('click',()=>{
   if(!synth){$('rSpeak').textContent='此瀏覽器無法朗讀';return}
@@ -506,7 +503,7 @@ try{if('mediaSession' in navigator){const M=navigator.mediaSession;M.setActionHa
 
 /* ---- tap a paragraph: listen / highlight / note / copy ---- */
 const TAPSEL='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card';
-const pid=el=>{if(el.dataset.dominicNoteKey&&el.closest('#book-dominic-silos'))return el.dataset.dominicNoteKey;let h=5381;const t=el.textContent.trim();for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const pid=el=>{const legacy=el.dataset.noteKey||(el.closest('#book-dominic-silos')&&el.dataset.dominicNoteKey);if(legacy)return legacy;let h=5381;const t=el.textContent.trim();for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
 const marksOf=k=>{try{return JSON.parse(get('marks-'+k)||'{}')}catch(e){return{}}};
 const saveMarks=(k,m)=>put('marks-'+k,JSON.stringify(m));
 const paint=el=>{const bk=el.closest('.book');if(!bk)return;const m=marksOf(bk.dataset.key)[pid(el)]||{};el.classList.toggle('hl',!!m.h);el.classList.toggle('hasnote',!!m.n)};

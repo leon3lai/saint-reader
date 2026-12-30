@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "slug": "mesmin",
+      "name": "聖梅斯曼",
+      "english": "Saint Mesmin (Maximinus) of Micy",
+      "minutes": 26,
+      "listed": true,
+      "fragment": "books/mesmin.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#mesmin\" data-key=\"mesmin\" data-tags=\"男聖人|修道者|中世紀|歐洲\" data-meta=\"聖梅斯曼 Saint Mesmin (Maximinus) of Micy 米西修院院長，帶領修士開墾土地、救濟貧困者，以祈禱扶助病患與受苦的人。 約470－約520年 司鐸・米西修院院長 奧爾良的行奇蹟者 男聖人 修道者 中世紀 歐洲 12月15日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M30 58V24c0-9 6-14 13-14s11 5 11 10-4 9-9 9-7-3-7-7\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24 34h12\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><path d=\"M10 56c8-3 36-3 44 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></span>\n<span class=\"btext\"><b>聖梅斯曼</b><i>Saint Mesmin (Maximinus) of Micy</i><span>米西修院院長，帶領修士開墾土地、救濟貧困者，以祈禱扶助病患與受苦的人。</span><small>約470－約520年・紀念日 12月15日</small><small>閱讀時間約 26 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>男聖人</em><em>修道者</em><em>中世紀</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "adelaide",
+      "name": "聖女阿德萊德",
+      "english": "Saint Adelaide of Burgundy",
+      "minutes": 28,
+      "listed": true,
+      "fragment": "books/adelaide.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#adelaide\" data-key=\"adelaide\" data-tags=\"女聖人|教友|中世紀|歐洲\" data-meta=\"聖女阿德萊德 Saint Adelaide of Burgundy 拒絕被迫改嫁而遭囚禁的皇后，把財富交給窮人與修道院，生前死後留下許多神視與奇蹟。 931－999年 義大利王后・神聖羅馬帝國皇后 修道院與貧困者的扶助者 女聖人 教友 中世紀 歐洲 12月16日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 6v12M27 11h10\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M14 44l-3-20 11 9 10-13 10 13 11-9-3 20z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M15 51h34\" stroke=\"#B79A70\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"36\" r=\"2.6\" fill=\"#7a9a5a\"/></svg></span>\n<span class=\"btext\"><b>聖女阿德萊德</b><i>Saint Adelaide of Burgundy</i><span>拒絕被迫改嫁而遭囚禁的皇后，把財富交給窮人與修道院，生前死後留下許多神視與奇蹟。</span><small>931－999年・紀念日 12月16日</small><small>閱讀時間約 28 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>女聖人</em><em>教友</em><em>中世紀</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "lucy",
+      "name": "聖女路濟亞",
+      "english": "Saint Lucy of Syracuse",
+      "minutes": 37,
+      "listed": true,
+      "fragment": "books/lucy.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#lucy\" data-key=\"lucy\" data-tags=\"女聖人|殉道者|童貞|古代教會|歐洲\" data-meta=\"聖女路濟亞 Saint Lucy of Syracuse 西西里島敘拉古的童貞殉道者，她的名字與「光」相連，後世在西方教會廣受敬禮。 約三世紀末－304年 童貞・殉道者 西西里島敘拉古的殉道聖女 女聖人 殉道者 童貞 古代教會 歐洲 12月13日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 6c-6 8-10 12-10 19a10 10 0 0 0 20 0c0-7-4-11-10-19z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M32 24c-2 3-3 5-3 7a3 3 0 0 0 6 0c0-2-1-4-3-7z\" fill=\"#c8606a\"/><path d=\"M22 40h20l-3 14H25z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M8 22l5 3M56 22l-5 3M6 36h6M52 36h6\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></span>\n<span class=\"btext\"><b>聖女路濟亞</b><i>Saint Lucy of Syracuse</i><span>西西里島敘拉古的童貞殉道者，她的名字與「光」相連，後世在西方教會廣受敬禮。</span><small>約三世紀末－304年・紀念日 12月13日</small><small>閱讀時間約 37 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>女聖人</em><em>殉道者</em><em>童貞</em><em>古代教會</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "scholastica",
+      "name": "聖女斯高拉諦加",
+      "english": "Saint Scholastica",
+      "minutes": 13,
+      "listed": true,
+      "fragment": "books/scholastica.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#scholastica\" data-key=\"scholastica\" data-tags=\"女聖人|修道者|童貞|中世紀|歐洲\" data-meta=\"聖女斯高拉諦加 Saint Scholastica 聖本篤的胞妹，以祈禱求得暴風雨，留下「愛得更多，所以能做得更多」的見證。 約480－約543年 童貞・修女 女性本篤會修道生活的先驅 女聖人 修道者 童貞 中世紀 歐洲 2月10日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M10 34c8 0 14-4 18-10 3-5 8-8 14-8 4 0 7 2 9 4l6 1-5 4c0 12-10 22-24 22-8 0-14-4-18-13z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M24 30c4 6 10 8 18 6\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"21\" r=\"1.4\" fill=\"#B79A70\"/><path d=\"M8 56c8-3 40-3 48 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></span>\n<span class=\"btext\"><b>聖女斯高拉諦加</b><i>Saint Scholastica</i><span>聖本篤的胞妹，以祈禱求得暴風雨，留下「愛得更多，所以能做得更多」的見證。</span><small>約480－約543年・紀念日 2月10日</small><small>閱讀時間約 13 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>女聖人</em><em>修道者</em><em>童貞</em><em>中世紀</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "dorothea",
+      "name": "聖女多羅德",
+      "english": "Saint Dorothea of Caesarea",
+      "minutes": 26,
+      "listed": true,
+      "fragment": "books/dorothea.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#dorothea\" data-key=\"dorothea\" data-tags=\"女聖人|殉道者|童貞|古代教會|中東與小亞細亞\" data-meta=\"聖女多羅德 Saint Dorothea of Caesarea 童貞殉道者，以天堂的玫瑰與蘋果引領嘲笑她的代奧斐路歸向基督。 約3－4世紀 童貞殉道者・凱撒勒雅 天堂花果的見證者 女聖人 殉道者 童貞 古代教會 中東與小亞細亞 2月6日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M14 34h36l-4 18H18z\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M14 34c0-12 36-12 36 0\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"30\" r=\"5\" fill=\"#b4505a\"/><circle cx=\"32\" cy=\"27\" r=\"5.5\" fill=\"#c8606a\"/><circle cx=\"40\" cy=\"30\" r=\"5\" fill=\"#b4505a\"/><circle cx=\"28\" cy=\"35\" r=\"4\" fill=\"#7a9a5a\"/><circle cx=\"37\" cy=\"35\" r=\"4\" fill=\"#8aaa62\"/></svg></span>\n<span class=\"btext\"><b>聖女多羅德</b><i>Saint Dorothea of Caesarea</i><span>童貞殉道者，以天堂的玫瑰與蘋果引領嘲笑她的代奧斐路歸向基督。</span><small>約3－4世紀・紀念日 2月6日</small><small>閱讀時間約 26 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>女聖人</em><em>殉道者</em><em>童貞</em><em>古代教會</em><em>中東與小亞細亞</em></span></span>\n</a>"
+    },
+    {
+      "slug": "gertrude",
+      "name": "聖女日多達",
+      "english": "Saint Gertrude the Great",
+      "minutes": 26,
+      "listed": true,
+      "fragment": "books/gertrude.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#gertrude\" data-key=\"gertrude\" data-tags=\"女聖人|修道者|神祕家|中世紀|歐洲\" data-meta=\"聖女日多達 Saint Gertrude the Great 赫爾夫塔修院的修女，以耶穌聖心的神視與《神聖慈愛的使者》留名後世。 1256－約1302年 貞女・修女・神祕神學家 耶穌聖心敬禮的重要先驅 女聖人 修道者 神祕家 中世紀 歐洲 11月16日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><g stroke=\"#B79A70\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M32 10v-5M32 59v-3M12 32H7M57 32h-5M17 17l-3-3M47 17l3-3\"/></g><path d=\"M32 52C18 42 13 34 13 27c0-6 4-11 10-11 4 0 7 2 9 5 2-3 5-5 9-5 6 0 10 5 10 11 0 7-5 15-19 25z\" fill=\"#c8606a\"/><path d=\"M32 21v-9M28 15h8\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linecap=\"round\"/></svg></span>\n<span class=\"btext\"><b>聖女日多達</b><i>Saint Gertrude the Great</i><span>赫爾夫塔修院的修女，以耶穌聖心的神視與《神聖慈愛的使者》留名後世。</span><small>1256－約1302年・紀念日 11月16日</small><small>閱讀時間約 26 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>女聖人</em><em>修道者</em><em>神祕家</em><em>中世紀</em><em>歐洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "japan-martyrs",
+      "name": "日本二十六位殉道聖人",
+      "english": "Saint Paul Miki and Companions",
+      "minutes": 45,
+      "listed": true,
+      "fragment": "books/japan-martyrs.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#japan-martyrs\" data-key=\"japan-martyrs\" data-tags=\"男聖人|殉道者|傳教士|教友|團體聖人|近代|亞洲\" data-meta=\"日本二十六位殉道聖人 Saint Paul Miki and Companions 1597年在長崎西坂山為信仰被綁上十字架、以長矛刺死的二十六位傳教士與教友。 殉道：1597年2月5日 傳教士・講道員・殉道聖人 日本教會初期的殉道見證者 男聖人 殉道者 傳教士 教友 團體聖人 近代 亞洲 2月6日\">\n<span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M6 54c10-6 42-6 52 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><g stroke=\"#B79A70\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M18 50V24M12 30h12M32 49V12M25 19h14M46 50V24M40 30h12\"/></g></svg></span>\n<span class=\"btext\"><b>日本二十六位殉道聖人</b><i>Saint Paul Miki and Companions</i><span>1597年在長崎西坂山為信仰被綁上十字架、以長矛刺死的二十六位傳教士與教友。</span><small>殉道：1597年2月5日・紀念日 2月6日</small><small>閱讀時間約 45 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>男聖人</em><em>殉道者</em><em>傳教士</em><em>教友</em><em>團體聖人</em><em>近代</em><em>亞洲</em></span></span>\n</a>"
+    },
+    {
+      "slug": "modestus",
+      "name": "聖莫德斯都",
+      "english": "Saint Modestus of Jerusalem",
+      "minutes": 12,
+      "listed": false,
+      "fragment": "books/modestus.html",
+      "cardHtml": ""
+    },
+    {
+      "slug": "dominic-silos",
+      "name": "聖道明（西洛斯）",
+      "english": "Saint Dominic of Silos",
+      "minutes": 18,
+      "listed": false,
+      "fragment": "books/dominic-silos.html",
+      "cardHtml": ""
+    }
+  ]
+}

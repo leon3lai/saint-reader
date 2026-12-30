@@ -7,25 +7,19 @@ const assert = require("node:assert/strict");
 
 const root = join(__dirname, "..");
 const dictionary = readFileSync(join(root, "tts-pronunciation.js"), "utf8");
-const html = readFileSync(join(root, "index.html"), "utf8");
-const start = html.indexOf("const sayFix=(()=>{");
-const end = html.indexOf("const SAY_SEL=", start);
-assert.ok(start >= 0 && end > start);
+const html = readFileSync(join(root, "assets", "reader-book.js"), "utf8");
+const {createSpeechText,splitParts,endsScripture,GAP_SCRIPTURE,endsName,GAP_NAME}=require("../assets/reader-speech.js");
 
 function loadReader({ key = "mesmin", withDictionary = true, instrument = false } = {}) {
-  const window = {};
+  const sandbox = { window: {}, book: { dataset: { key } } };
   const calls = [];
-  const sandbox = { window, book: { dataset: { key } } };
   if (withDictionary) vm.runInNewContext(dictionary, sandbox);
-  if (instrument) {
-    const real = window.SaintPronunciation.apply;
-    window.SaintPronunciation = { apply: (text, key) => {
-      calls.push([text, key]);
-      return real(text, key);
-    }};
-  }
-  vm.runInNewContext(html.slice(start, end) + "\nwindow.reader={sayFix,cleanSpeech};", sandbox);
-  return { ...window.reader, apply: window.SaintPronunciation?.apply, calls, sandbox };
+  const apply = sandbox.window.SaintPronunciation?.apply;
+  const pronounce = (text, slug) => {
+    if (instrument) calls.push([text, slug]);
+    return apply?.(text, slug);
+  };
+  return { ...createSpeechText(()=>sandbox.book.dataset.key,pronounce), apply, calls, sandbox };
 }
 
 function element(tagName, textContent, say, classes = []) {
@@ -80,4 +74,26 @@ test("existing scripture, date, foreign name conversion and fallback are retaine
   assert.equal(sayFix("梅斯曼（Mesmin）長大了。"), "梅斯曼掌大了。");
   const fallback = loadReader({ withDictionary: false });
   assert.equal(fallback.sayFix("520年，他重見光明。"), "五百二十年，他重見光明。");
+});
+
+test("scripture reference remains a separate part followed by 500ms pause", () => {
+  const parts = Array.from(splitParts("《路加福音》十二章十一到十二節：你們不要擔心。"));
+  assert.equal(parts.length, 2);
+  assert.ok(endsScripture.test(parts[0]));
+  assert.equal(parts[1], "你們不要擔心。");
+  assert.equal(GAP_SCRIPTURE, 500);
+  const nameParts = Array.from(splitParts("塞爾萬（Serván）來自西班牙。"));
+  assert.deepEqual(nameParts, ["塞爾萬（Serván）","來自西班牙。"]);
+  assert.ok(endsName(nameParts[0]));
+  assert.equal(GAP_NAME, 150);
+  assert.match(html, /!endsScripture\.test\(tts\.parts\[tts\.pi\]\)/);
+  assert.match(html, /endsScripture\.test\(prev\)\)later\(GAP_SCRIPTURE\)/);
+});
+
+
+test("narration retains a Latin-script gloss without changing the displayed biography", () => {
+  const { cleanSpeech } = loadReader();
+  const paragraph = element("P", "塞爾萬（Serván）來自西班牙。");
+  assert.equal(cleanSpeech(paragraph), paragraph.textContent);
+  assert.equal(cleanSpeech(element("P", "讀完（原文）後繼續。")), "讀完，原文，後繼續。");
 });
