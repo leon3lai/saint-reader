@@ -159,3 +159,18 @@ test('publish CLI handles a source and output path containing spaces and Unicode
  assert.equal(plan.changes.length,14);
  assert.ok(!fs.existsSync(packageDir));
 });
+
+test('CRLF checkout templates produce the same standalone package bytes',t=>{
+ const root=makeFixture(t),slug='sample',input=Buffer.from(source('從前住在修院。'));
+ const args={root,slug,source:input,approvedHash:hash(input),standaloneOnly:true};
+ for(const file of [...shellFiles,'sw.js']){
+   const dest=path.join(root,file);
+   fs.writeFileSync(dest,fs.readFileSync(dest,'utf8').replace(/\r\n/g,'\n'));
+ }
+ const lf=publishOne(args);
+ for(const file of [...shellFiles,'sw.js']){
+   const dest=path.join(root,file);
+   fs.writeFileSync(dest,fs.readFileSync(dest,'utf8').replace(/\n/g,'\r\n'));
+ }
+ assert.deepEqual(publishOne(args).changes,lf.changes);
+});

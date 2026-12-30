@@ -34,24 +34,28 @@ const publicPath=(root,file)=>{
  }
  return current;
 };
+// Git for Windows may materialize text templates with CRLF. Publish the same
+// bytes and checksums as the LF source that Git stores and Pages serves.
+const template=(root,file)=>read(root,file).toString().replace(/\r\n/g,'\n');
+
 export function buildSolo(root,entry){
  const {slug,fragment,name}=entry,solo=path.join(root,slug);
  for(const file of [...shellFiles.filter(file=>file!=='catalog.json'),fragment,'search/'+slug+'.json','sw.js'])
-   save(solo,file,read(root,file));
- let html=read(root,'index.html').toString();
+   save(solo,file,template(root,file));
+ let html=template(root,'index.html');
  html=replace(html,'<title>聖人傳記</title>','<title>'+esc(name)+'｜聖人傳記</title>\n'+
    '<meta name="robots" content="noindex">\n<link rel="canonical" href="https://leon3lai.github.io/saint-reader/'+slug+'/">');
  html=html.replace(/^<meta name="claude:search"[^>]*>\n/m,'');
  save(solo,'index.html',html);
  save(solo,'catalog.json',JSON.stringify({version:1,books:[entry]},null,2)+'\n');
- let app=read(root,'assets/reader.js').toString();
+ let app=template(root,'assets/reader.js');
  app=replace(app,"const requested=new URLSearchParams(location.search).get('b');","const requested="+JSON.stringify(slug)+";");
  app=replace(app,"const get=k=>{try{return localStorage.getItem('preview-'+k)}catch(e){return null}};\nconst put=(k,v)=>{try{localStorage.setItem('preview-'+k,v)}catch(e){}};",
   "const storageKey=k=>['marks-','listen-','pos-'].some(prefix=>k===prefix+"+JSON.stringify(slug)+")?'preview-'+k:"+JSON.stringify(slug==='dominic-silos'?'dominic-reader-':'single-reader-'+slug+'-')+"+k;\n"+
   "const get=k=>{try{return localStorage.getItem(storageKey(k))}catch(e){return null}};\n"+
   "const put=(k,v)=>{try{localStorage.setItem(storageKey(k),v)}catch(e){}};");
  save(solo,'assets/reader.js',app);
- save(solo,'assets/reader.css',read(root,'assets/reader.css').toString()+
+ save(solo,'assets/reader.css',template(root,'assets/reader.css')+
   '\n#home,#homeMain{display:none}\n#routeStatus{margin-top:calc(52px + 1em)}\n.wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}\n');
  syncManifests(solo,{solo:true});
 }
