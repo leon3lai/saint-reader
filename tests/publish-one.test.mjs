@@ -69,3 +69,39 @@ test('published shelf membership and unrelated cards survive a listed-book updat
  assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath)),catalog);
  assert.match(fs.readFileSync(path.join(root,'sample/index.html'),'utf8'),/location.replace/);
 });
+
+test('first preview is unlisted, isolated and rejects existing paths',t=>{
+ const root=makeFixture(t),slug='new-preview',input=Buffer.from(source('這是合成段落。'));
+ const meta=metadata(slug);
+ const args={root,slug,source:input,approvedHash:hash(input),newPreview:true,metadata:meta};
+ const catalogPath=path.join(root,'catalog.json'),catalog=fs.readFileSync(catalogPath,'utf8');
+ const old=fs.readFileSync(path.join(root,'books/sample.html'),'utf8');
+ assert.throws(()=>publishOne({...args,approvedHash:'0'.repeat(64)}),/原稿與核准/);
+ assert.throws(()=>publishOne({...args,metadata:{...meta,listed:true}}),/listed=false/);
+ assert.throws(()=>publishOne({...args,metadata:{...meta,slug:'different'}}),/符合 slug/);
+ assert.throws(()=>publishOne({...args,metadata:{...meta,name:'不同書名'}}),/定稿標題/);
+ const orphan=path.join(root,'search',slug+'.json');
+ fs.symlinkSync('missing.json',orphan);
+ assert.throws(()=>publishOne(args),/符號連結/);
+ fs.unlinkSync(orphan);
+ const planned=publishOne(args);
+ assert.equal(fs.readFileSync(catalogPath,'utf8'),catalog);
+ assert.ok(!fs.existsSync(path.join(root,slug)));
+ assert.ok(!fs.existsSync(path.join(root,'books',slug+'.html')));
+ assert.deepEqual(publishOne({...args,write:true}).changes,planned.changes);
+ const actual=JSON.parse(fs.readFileSync(catalogPath)).books;
+ assert.deepEqual(actual.slice(0,-1),JSON.parse(catalog).books);
+ assert.equal(actual.at(-1).listed,false);
+ assert.equal(actual.at(-1).cardHtml,'');
+ for(const file of ['index.html','assets/reader.js','books/'+slug+'.html']){
+   const contents=fs.readFileSync(path.join(root,slug,file),'utf8');
+   if(file==='index.html')assert.ok(contents.includes('/saint-reader/'+slug+'/'));
+   if(file==='assets/reader.js')assert.ok(contents.includes('const requested="'+slug+'";'));
+   if(file.endsWith(slug+'.html'))assert.ok(contents.includes('id="'+slug+'-c1"'));
+ }
+ assert.equal(fs.readFileSync(path.join(root,'books/sample.html'),'utf8'),old);
+ syncManifests(root,{check:true});
+ syncManifests(path.join(root,slug),{solo:true,check:true});
+ assert.throws(()=>publishOne({...args,write:true}),/slug 已登錄/);
+ assert.deepEqual(publishOne({root,slug,source:input,approvedHash:hash(input)}).changes,[]);
+});

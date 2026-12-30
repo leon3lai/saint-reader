@@ -35,7 +35,7 @@ node scripts/publish-one.mjs --slug dominic-silos --source /path/to/approved.md 
 
 預設預演會列出每個預計變更的檔案和前後雜湊。加 `--diff` 可查看文字差異。確認後可在相同命令加 `--write`，只寫本機候選檔。再執行 `npm run validate`、`npm test`，檢查 Git diff 後提交草稿供審核。正式發布需另行核准。
 
-未列入正式書目的既有傳記會同時產出其獨立新版介面。舊章節錨點會保留。已複核的改寫段落若需要移轉筆記，可用 `--note-map /path/to/aliases.json` 提供「舊筆記鍵 → 新段落文字鍵」的 JSON 物件。舊鍵無對應、同文歧義或鍵衝突會中止。只應使用逐段核對的對應。首次新增書目資料仍使用下方生成流程。
+未列入正式書目的既有傳記會同時產出其獨立新版介面。舊章節錨點會保留。已複核的改寫段落若需要移轉筆記，可用 `--note-map /path/to/aliases.json` 提供「舊筆記鍵 → 新段落文字鍵」的 JSON 物件。舊鍵無對應、同文歧義或鍵衝突會中止。只應使用逐段核對的對應。
 
 ## 發布單本
 
@@ -49,3 +49,11 @@ node scripts/publish-one.mjs --slug dominic-silos --source /path/to/approved.md 
 6. 新書預設只開放直接網址。**只有 使用者 確認加入正式書目後**，準備 metadata 的 card 欄位，再執行 `node scripts/set-listed.mjs <slug> --confirmed`，工具更新書目與相鄰導覽。不要自動加入首頁。
 
 瀏覽器測試使用無聲語音模擬。實際聲音及可選語音取決於讀者裝置。測試預設使用 Chromium，也可在安裝 Playwright WebKit 後執行 `TEST_ENGINE=webkit npm run test:browser`。所有既有書本 HTML 遷移時保持逐字相同，未強制重新生成任何內容。路濟亞既有前情提要為空，驗證工具會提示；不擅自編寫。
+
+### 首次建立未列預覽
+
+```sh
+node scripts/publish-one.mjs --new-preview --slug example --source /path/to/approved.md --approved-sha256 <核准稿SHA256> --meta /path/to/preview-meta.json
+```
+
+metadata 只填 `slug`、`listed: false`、`name`、`english`、`coverLines`（字串陣列）和 `recap`（以 `example-c1` 等章節 ID 為鍵）。先審核 dry-run，核對後同一命令加 `--write`，生成本機 `/example/` 預覽和對應索引。重名或路徑已存在時會中止。日後改稿使用既有傳記更新命令。
