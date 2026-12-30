@@ -76,7 +76,12 @@ let book=null,readable=[],heads=[],links=new Map(),curId=null,curCh='',saveT=0,m
 
 /* keep the reading position across layout changes */
 const anchor=()=>{for(const el of readable){const r=el.getBoundingClientRect();if(r.bottom>60)return [el,r.top]}return [null,0]};
-const keep=fn=>{const [el,top]=anchor();fn();if(el)requestAnimationFrame(()=>window.scrollBy({top:el.getBoundingClientRect().top-top,behavior:'instant'}))};
+const keep=fn=>{
+  const [el,top]=anchor();
+  fn();
+  if(reading?.followAfterReflow())return;
+  if(el)requestAnimationFrame(()=>window.scrollBy({top:el.getBoundingClientRect().top-top,behavior:'instant'}));
+};
 
 /* panels */
 const expand=id=>dlist.querySelectorAll('.ch').forEach(li=>li.classList.toggle('open',li.dataset.ch===id));

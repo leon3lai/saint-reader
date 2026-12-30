@@ -273,7 +273,7 @@ try{
  const fixtureText='春風輕拂山間庭院'.repeat(16)+'。';
  await followFixture.evaluate((el,text)=>{
   el.id='follow-fixture';
-  el.style.cssText='font-size:40px;line-height:1.45;max-width:250px';
+  el.style.cssText='font-size:calc(40px * var(--z));max-width:250px';
   const span=document.createElement('span');span.textContent=text.slice(0,1);
   el.replaceChildren(span,document.createTextNode(text.slice(1)));
  },fixtureText);
@@ -306,10 +306,21 @@ try{
   }
  }
  mark('large inline paragraph follows actual glyphs through the first utterance');
- const manualPosition=await page.evaluate(()=>{
-  dispatchEvent(new WheelEvent('wheel'));scrollTo(0,0);return scrollY;
- });
+ const beforeZoom=await page.locator('#zv').textContent();
+ await page.locator('#openSet').click();
+ await page.locator('#zl').click();
+ await page.locator('#closeSet').click();
+ await page.waitForFunction(before=>document.querySelector('#zv').textContent!==before,beforeZoom);
+ await page.waitForTimeout(280);
+ assert.equal(await page.locator('#tReturn').isHidden(),true,'reader settings must keep following the current glyph');
+ await glyphInView(58);
+ mark('using the real text zoom control keeps the speaking glyph visible without pausing');
+
+ await page.mouse.move(170,180);
+ await page.mouse.wheel(0,-500);
  await page.locator('#tReturn').waitFor({state:'visible'});
+ await page.waitForTimeout(250);
+ const manualPosition=await page.evaluate(()=>scrollY);
  await page.evaluate(()=>window.__speechBoundary(59));
  await page.waitForTimeout(3200);
  assert.equal(await page.evaluate(()=>scrollY),manualPosition);
@@ -327,7 +338,16 @@ try{
  await page.locator('#tMore').tap();
  await page.evaluate(()=>window.__speechBoundary(42));
  await glyphInView(102);
+ assert.equal(await page.locator('#tReturn').isHidden(),true);
  mark('second utterance remains visible after landscape, larger type and player expansion');
+ await page.evaluate(()=>document.activeElement?.blur());
+ await page.keyboard.press('PageUp');
+ await page.locator('#tReturn').waitFor({state:'visible'});
+ await page.waitForTimeout(400);
+ await page.locator('#tReturn').click();
+ await glyphInView(102);
+ mark('a manual keyboard scroll pauses following, and return restores the same glyph');
+
  await page.setViewportSize({width:390,height:844});
  await page.goto(origin+'?b=adelaide');await page.waitForSelector('#book-adelaide:visible');
  const oldParagraph=page.locator('#book-adelaide .wrap p').filter({hasText:'阿德萊德'}).first();

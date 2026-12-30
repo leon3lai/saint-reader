@@ -560,5 +560,10 @@ addEventListener('scroll',()=>{if(!pop.hidden)hidePop()},{passive:true});
 addEventListener('hashchange',()=>{hidePop();closeNote()});
 const tapToast=t=>{let d=$('tapToast');if(!d){d=document.createElement('div');d.id='tapToast';document.body.appendChild(d)}d.textContent=t;d.classList.add('on');clearTimeout(d._t);d._t=setTimeout(()=>d.classList.remove('on'),1400)};
 
-return {prepareBook,showBar,openRecap,close:()=>{if(tts.on)closePlayer()},playing:()=>tts.playing};
+const followAfterReflow=()=>{
+  if(!tts.playing||!tts.follow||handScroll||!followPart)return false;
+  requestFollow();
+  return true;
+};
+return {prepareBook,showBar,openRecap,close:()=>{if(tts.on)closePlayer()},playing:()=>tts.playing,followAfterReflow};
 }
