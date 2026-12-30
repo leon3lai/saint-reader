@@ -149,14 +149,41 @@ const speechMap=(el,parts)=>{
   return {el,rects};
 };
 let handScroll=false,followMap=null,followPart=null,followFrame=0,followScroll=null;
+let followMotion=null;
+const stopGlide=()=>{
+  if(followMotion)cancelAnimationFrame(followMotion.frame);
+  followMotion=null;
+};
+const moveReading=y=>{
+  stopGlide();
+  const from=scrollY;
+  const move=top=>{
+    scrollTo({top,behavior:'instant'});
+    followScroll=scrollY; // browser rounds/clamps each frame
+  };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){move(y);return}
+  const start=performance.now(),duration=210;
+  const step=now=>{
+    if(handScroll||!tts.on||!tts.follow||!followPart||Math.abs(scrollY-followMotion.last)>2){
+      stopGlide();return;
+    }
+    const t=Math.min(1,Math.max(0,(now-start)/duration));
+    move(from+(y-from)*t*(2-t));
+    if(t===1)followMotion=null;
+    else{followMotion.last=scrollY;followMotion.frame=requestAnimationFrame(step)}
+  };
+  followMotion={y,last:from,frame:requestAnimationFrame(step)};
+};
 const returnSpeech=document.createElement('button');
 returnSpeech.id='tReturn';
 returnSpeech.type='button';
 returnSpeech.textContent='回到朗讀處';
 returnSpeech.hidden=true;
 player.prepend(returnSpeech);
-const showReturn=()=>{returnSpeech.hidden=!(tts.on&&tts.follow&&handScroll)};
-const suspendFollow=()=>{if(tts.on&&tts.follow&&followPart){handScroll=true;showReturn()}};
+const showReturn=(outside=false)=>{
+  returnSpeech.hidden=!(tts.playing&&tts.on&&tts.follow&&handScroll&&outside);
+};
+const suspendFollow=()=>{if(tts.on&&tts.follow&&followPart){stopGlide();handScroll=true;requestFollow()}};
 const followOn=()=>{
   handScroll=false;
   if(!tts.follow){tts.follow=true;put('tts-follow','1');$('tFollow').setAttribute('aria-checked',true)}
@@ -168,7 +195,7 @@ const bandOf=()=>{
   return {t:Math.max(top,header.bottom)+6,b:Math.min(bottom,player.getBoundingClientRect().top)-6};
 };
 const keepReading=()=>{
-  if(!tts.on||!tts.follow||handScroll||!followPart)return;
+  if(!tts.on||!tts.follow||!followPart)return;
   const {el,start,length}=followPart;
   if(!el.isConnected||el!==tts.items[tts.i])return;
   const g=bandOf(),height=g.b-g.t;
@@ -179,7 +206,7 @@ const keepReading=()=>{
   };
   let rects=tts.bound>=0?glyph(tts.bound):followMap.rects(start,start+length-1);
   if(!rects.length)return;
-  if(tts.bound<0&&Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))>height){
+  if(tts.bound<0&&(handScroll||Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))>height)){
     // Estimate position only when a voice emits no boundaries and the part cannot fit.
     // This estimate never changes the playback offset.
     const elapsed=tts.uStart?Date.now()-tts.uStart:0;
@@ -187,14 +214,20 @@ const keepReading=()=>{
     if(!rects.length)return;
   }
   const top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(...rects.map(r=>r.bottom));
-  if(top>=g.t&&bottom<=g.b)return;
-  const cushion=Math.min(30,Math.max(0,(height-(bottom-top))/2));
-  const delta=top<g.t?top-g.t-cushion:bottom-g.b+cushion;
+  if(handScroll){
+    showReturn(top<g.t-6||bottom>g.b+6);
+    return;
+  }
+  // Test the scheduled landing, so each word on a line shares the same motion.
+  const room=Math.max(0,height-(bottom-top));
+  const line=parseFloat(getComputedStyle(el).lineHeight)||rects[0].height;
+  const ahead=Math.min(line,room*.40);
+  const shift=followMotion?followMotion.y-scrollY:0;
+  if(top-shift>=g.t-1&&bottom-shift<=g.b-ahead+1)return;
   const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);
-  const y=Math.max(0,Math.min(max,scrollY+delta));
-  if(Math.abs(y-scrollY)<1)return;
-  followScroll=y;
-  scrollTo({top:y,behavior:'instant'});
+  const y=Math.max(0,Math.min(max,scrollY+top-g.t-room*.42));
+  if(Math.abs(y-scrollY)<1){stopGlide();return}
+  if(!followMotion||Math.abs(followMotion.y-y)>1)moveReading(y);
 };
 const requestFollow=()=>{
   if(followFrame)return;
@@ -331,8 +364,8 @@ const resumePart=()=>{
 let rateT=0;
 const liveRate=r=>{tts.rate=r;showRate(r);clearTimeout(rateT);rateT=setTimeout(()=>{if(tts.playing&&Math.abs(tts.rate-(tts.uRate||0))>0.001)resumePart()},350)};
 const play=()=>{unlock();$('tNow').style.whiteSpace='';if(!synth){$('tNow').textContent='這個瀏覽器不支援語音朗讀';return}if(!tts.items.length)buildItems();tts.playing=true;document.body.classList.add('playing');status();restartPart();ms()};
-const pause=()=>{if(tts.playing)rememberSpeechOffset();tts.playing=false;stopSpeech();status();ms()};
-const startAt=(el)=>{handScroll=false;followPart=null;showReturn();buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;tts.off=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
+const pause=()=>{stopGlide();if(tts.playing)rememberSpeechOffset();tts.playing=false;showReturn();stopSpeech();status();ms()};
+const startAt=(el)=>{stopGlide();handScroll=false;followPart=null;showReturn();buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;tts.off=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
 const setPh=()=>root.style.setProperty('--ph',player.offsetHeight+'px');
 /* the player bar shows as soon as a book opens; reading aloud starts only when a button on it is pressed */
