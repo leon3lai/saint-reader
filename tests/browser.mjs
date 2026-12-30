@@ -496,6 +496,16 @@ try{
  assert.deepEqual(slowBooks,[]);
  await slow.close();
  mark('503 retries only the failed index and restores all 21 hits without fetching books');
+ const isolated=await context.newPage();
+ isolated.on('pageerror',e=>summary.errors.push(e.message));
+ await isolated.addInitScript(()=>localStorage.setItem('preview-marks-dominic-silos',JSON.stringify({'2hz2g2':{h:1,n:'合成奧莉亞筆記'}})));
+ await isolated.goto(origin+'dominic-silos/?b=dominic-silos#dominic-silos-s20');
+ const oria=isolated.locator('#book-dominic-silos [data-dominic-note-key="2hz2g2"].hl.hasnote');
+ await oria.waitFor();
+ assert.match(await oria.textContent(),/^一位名叫奧莉亞/);
+ assert.equal(await isolated.locator('.bookcard').count(),0);
+ await isolated.close();
+ mark('generated single-book preview restores an existing Dominic highlight and note');
  assert.equal(summary.errors.length,0,summary.errors.join('\n'));mark('no browser script errors');
 }finally{
  await browser.close();await new Promise(r=>server.close(r));

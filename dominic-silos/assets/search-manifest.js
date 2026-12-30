@@ -1,0 +1,1 @@
+export const SEARCH_RELEASE = {"fragments":{"books/dominic-silos.html":"6568c183cd99eaa6f78ee12449c427160b4b1e76d9b128d0914ec547b01fe314"},"indexes":{"search/dominic-silos.json":"335a9ec759b3eb647bfe141291dc34db6917b9daa073c8fc616ea74c76621b65"}};

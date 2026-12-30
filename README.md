@@ -24,6 +24,19 @@
 
 Service worker 將介面、書目與經版本核對的正文配對。新版下載完成後，關閉本站所有分頁再重新開啟即可切換。新版會回收舊介面與已換版正文的副本，保留內容相同的已讀書和本機設定、進度及筆記。修改介面、書目、正文或相容轉址後，執行 `node scripts/offline-manifest.mjs` 並一起提交清單。
 
+## 更新既有單本
+
+傳記正文以私人庫已核准的 Markdown 為準。記下核准時的 SHA-256，並在草稿工作目錄執行。
+
+```sh
+npm ci
+node scripts/publish-one.mjs --slug dominic-silos --source /path/to/approved.md --approved-sha256 <核准稿SHA256>
+```
+
+預設預演會列出每個預計變更的檔案和前後雜湊。加 `--diff` 可查看文字差異。確認後可在相同命令加 `--write`，只寫本機候選檔。再執行 `npm run validate`、`npm test`，檢查 Git diff 後提交草稿供審核。正式發布需另行核准。
+
+未列入正式書目的既有傳記會同時產出其獨立新版介面。舊章節錨點會保留。已複核的改寫段落若需要移轉筆記，可用 `--note-map /path/to/aliases.json` 提供「舊筆記鍵 → 新段落文字鍵」的 JSON 物件。舊鍵無對應、同文歧義或鍵衝突會中止。只應使用逐段核對的對應。首次新增書目資料仍使用下方生成流程。
+
 ## 發布單本
 
 必須先取得 使用者 對 Markdown 定稿及發布範圍的確認。不要把私人初稿、整個研究目錄或密鑰複製到公開 repo。既有 HTML 是衍生產物，不應與 Markdown 分頭改寫。

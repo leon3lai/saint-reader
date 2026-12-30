@@ -2,14 +2,140 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聖道明（西洛斯）｜聖人傳記</title>
-<meta http-equiv="refresh" content="0;url=../?b=dominic-silos">
-<link rel="canonical" href="../?b=dominic-silos">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://leon3lai.github.io/saint-reader/dominic-silos/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link rel="preload" href="catalog.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="assets/reader.css">
 </head>
 <body>
-<p><a href="../?b=dominic-silos">開啟聖道明（西洛斯）</a></p>
-<script>location.replace('../?b=dominic-silos'+location.hash)</script>
+
+<header class="topbar" id="bar">
+<button class="ib" id="openNav" aria-label="開啟目錄" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+<button class="where" id="where" aria-label="目前位置，點此開啟目錄"><b id="whereCh">聖人傳記</b><span id="whereSub">聖人傳記系列</span></button>
+<a class="ib" id="goHome" href="#" data-home="1" aria-label="回到書目首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg></a>
+<button class="ib" id="openFind" aria-label="搜尋內文" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+<button class="ib" id="openTts" aria-label="語音導讀"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
+<button class="ib" id="openSet" aria-label="閱讀設定" aria-controls="sheet" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><text x="1" y="19" font-size="16" font-family="serif" font-weight="700">A</text><text x="13" y="19" font-size="11" font-family="serif" font-weight="700">A</text></svg></button>
+<div class="progress" aria-hidden="true"><i id="prog"></i></div>
+</header>
+
+<main id="homeMain"><section id="home">
+<div class="cover"><p class="series">聖人傳記系列</p><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8v48M20 22h24" stroke="#B79A70" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="22" r="13" fill="none" stroke="#B79A70" stroke-width="1.4" opacity=".6"/></svg><h1>聖人傳記</h1><p class="en">Lives of the Saints</p><div class="rule"></div><p class="sub">以繁體中文整理的天主教聖人生平<br><span id="shelfBookCount">載入書目…</span></p></div>
+<div class="shelf">
+<div class="hsearch">
+<label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="hq" type="search" enterkeyhint="search" placeholder="搜尋聖人、分類或內文" aria-label="搜尋聖人或內文"><button class="sclear" id="hqClear" aria-label="清除搜尋" hidden>×</button></label>
+<button class="ftoggle" id="fToggle" aria-expanded="false" aria-controls="fpanel">篩選<span id="fCount"></span></button>
+</div>
+<div class="fpanel" id="fpanel" hidden><div class="frow"><span class="fg">性別</span><div class="fchips"><button class="fchip" data-g="性別" data-t="女聖人" aria-pressed="false">女聖人</button><button class="fchip" data-g="性別" data-t="男聖人" aria-pressed="false">男聖人</button></div></div><div class="frow"><span class="fg">類型</span><div class="fchips"><button class="fchip" data-g="類型" data-t="殉道者" aria-pressed="false">殉道者</button><button class="fchip" data-g="類型" data-t="童貞" aria-pressed="false">童貞</button><button class="fchip" data-g="類型" data-t="修道者" aria-pressed="false">修道者</button><button class="fchip" data-g="類型" data-t="神祕家" aria-pressed="false">神祕家</button><button class="fchip" data-g="類型" data-t="傳教士" aria-pressed="false">傳教士</button><button class="fchip" data-g="類型" data-t="教友" aria-pressed="false">教友</button><button class="fchip" data-g="類型" data-t="團體聖人" aria-pressed="false">團體聖人</button></div></div><div class="frow"><span class="fg">時代</span><div class="fchips"><button class="fchip" data-g="時代" data-t="古代教會" aria-pressed="false">古代教會</button><button class="fchip" data-g="時代" data-t="中世紀" aria-pressed="false">中世紀</button><button class="fchip" data-g="時代" data-t="近代" aria-pressed="false">近代</button></div></div><div class="frow"><span class="fg">地區</span><div class="fchips"><button class="fchip" data-g="地區" data-t="歐洲" aria-pressed="false">歐洲</button><button class="fchip" data-g="地區" data-t="亞洲" aria-pressed="false">亞洲</button><button class="fchip" data-g="地區" data-t="中東與小亞細亞" aria-pressed="false">中東與小亞細亞</button></div></div><button class="freset" id="fReset">清除篩選</button></div>
+<h2 id="shelfTitle">書目</h2>
+
+<!-- Book cards inserted after catalog.json is loaded. -->
+<p class="empty" id="shelfEmpty" hidden>沒有符合條件的聖人傳記。</p>
+<div id="hits" hidden></div>
+</div>
+</section></main>
+
+<p id="offlineNotice" class="route-status offline-notice" role="status" hidden></p>
+<div id="main">
+<div id="routeStatus" class="route-status" hidden><span id="routeMessage" role="status" aria-live="polite"></span> <button id="routeRetry" type="button" hidden>重試</button></div>
+
+</div>
+
+<div class="findbar" id="findbar" role="search">
+<label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="fq" type="search" enterkeyhint="search" placeholder="搜尋這本書的內文" aria-label="搜尋這本書的內文"></label>
+<span class="fcount" id="fcount" aria-live="polite"></span>
+<button class="ib" id="fPrev" aria-label="上一筆"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14l5-5 5 5"/></svg></button>
+<button class="ib" id="fNext" aria-label="下一筆"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg></button>
+<button class="ib" id="fClose" aria-label="關閉搜尋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div class="player" id="player" role="region" aria-label="語音導讀">
+<div class="pnow"><b id="tState">語音導讀</b><span id="tNow">點選任何段落，就從那裡開始朗讀</span><button class="pclose" id="tClose" aria-label="關閉語音導讀"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="pctl">
+<button id="tRate" aria-label="朗讀速度">1.0×</button>
+<button id="tBack" aria-label="上一段"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+<button id="tPlay" aria-label="播放"><svg viewBox="0 0 24 24" fill="currentColor" id="tPlayIcon"><path d="M8 5v14l11-7z"/></svg></button>
+<button id="tFwd" aria-label="下一段"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+<button id="tMore" aria-label="語音設定" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</div>
+<div class="pmore"><div><div class="pset">
+<span class="sh">聲音</span>
+<div class="vrow"><select id="tVoice" aria-label="選擇聲音"></select><button id="tTry" class="tryb">試聽</button></div><p class="tnote" id="tVoiceNote"></p>
+<span class="sh">速度</span>
+<div class="rrow"><button id="tSlow" class="rstep" aria-label="放慢">−</button><input type="range" id="tRateR" min="0.5" max="2" step="0.05" value="1.1" aria-label="朗讀速度"><button id="tFast" class="rstep" aria-label="加快">＋</button><output id="tRateV">1.10×</output></div>
+<span class="sh">音調</span>
+<div class="seg" id="tPitches"><button data-p="0.85">低沉</button><button data-p="1">標準</button><button data-p="1.15">明亮</button></div>
+<span class="sh">定時關閉</span>
+<div class="seg" id="tSleep"><button data-s="0">不關閉</button><button data-s="15">15 分</button><button data-s="30">30 分</button><button data-s="60">60 分</button><button data-s="ch">本章完</button></div>
+<span class="sh">朗讀方式</span>
+<div class="tog">畫面跟著朗讀位置捲動<button class="sw2" id="tFollow" role="switch" aria-checked="true" aria-label="畫面跟著朗讀位置捲動"></button></div>
+<div class="tog">跳過參考資料<button class="sw2" id="tSkipRefs" role="switch" aria-checked="true" aria-label="跳過參考資料"></button></div>
+<p class="tnote" id="tNote">語音由瀏覽器和裝置提供，聲音選單列出網頁可用的中文語音。</p>
+<button class="freset" id="tStop">關閉語音導讀</button>
+</div></div></div>
+</div>
+
+<div class="recap" id="recap" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+<div class="phead"><b id="rTitle">前情提要</b><button class="ib x" id="rClose" aria-label="關閉前情提要"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="rbody" id="rBody" tabindex="0"></div>
+<div class="rfoot"><button id="rAi" class="wide" hidden>用 AI 把前面的內容整理成一段話</button><button id="rSpeak">朗讀提要</button><button id="rGo" class="main">繼續閱讀</button></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<nav class="drawer" id="drawer" aria-label="章節目錄">
+<div class="phead"><b id="dTitle">目錄</b><b id="dName" class="dname"></b><button class="ib x" id="closeNav" aria-label="關閉目錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="dinfo"><div class="meter"><i id="dMeter"></i></div><div class="dmeta"><span id="dStat">已讀 0%</span><button class="drecap" id="dRecap" aria-label="前情提要：我前面讀了什麼？">前情提要</button></div></div>
+<ol class="dlist" id="dlist"></ol>
+<div class="dfoot">
+<div class="dbooks" id="dbooks"></div>
+<a class="dhomebtn" href="#" data-home="1" aria-label="回到書目首頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h4v-6h4v6h4V10"/></svg><span>書目</span></a>
+</div>
+</nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-label="閱讀設定">
+<div class="phead set"><b>閱讀設定</b><button class="ib x" id="closeSet" aria-label="關閉閱讀設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="sbody">
+<span class="sh">內容</span>
+<div class="tog">顯示原文細節<button class="sw2" id="advSw" role="switch" aria-checked="false" aria-label="顯示原文細節（希臘文、希伯來文、拼音、直譯、重要詞語）"></button></div>
+<p class="fnote">希臘文、希伯來文原文、拼音、直譯與重要詞語。語音一律會唸可朗讀的部分。</p>
+<span class="sh">字體</span>
+<div class="flist" id="fonts">
+<button class="opt" data-f="serif"><b style="font-family:'Noto Serif TC',serif">明體</b><i style="font-family:'Noto Serif TC',serif">天主的恩賜</i></button>
+<button class="opt" data-f="sans"><b style="font-family:'Noto Sans TC','PingFang TC',sans-serif">黑體</b><i style="font-family:'Noto Sans TC','PingFang TC',sans-serif">天主的恩賜</i></button>
+<button class="opt" data-f="kai"><b style="font-family:'LXGW WenKai TC','Kaiti TC','BiauKai',serif">楷體</b><i style="font-family:'LXGW WenKai TC','Kaiti TC','BiauKai',serif">天主的恩賜</i></button>
+<button class="opt" data-f="iansui"><b style="font-family:'Iansui',serif">芫荽體</b><i style="font-family:'Iansui',serif">天主的恩賜</i></button>
+<button class="opt" data-f="huninn"><b style="font-family:'Huninn',sans-serif">圓體</b><i style="font-family:'Huninn',sans-serif">天主的恩賜</i></button>
+</div>
+<p class="fnote" id="fnote"></p>
+<span class="sh">字級</span>
+<div class="seg"><button id="zs" aria-label="字體縮小">A−</button><output id="zv">100%</output><button id="zl" aria-label="字體放大">A＋</button></div>
+<span class="sh">行距</span>
+<div class="seg" id="lhs"><button data-lh="1.6">緊密</button><button data-lh="1.85">標準</button><button data-lh="2.15">寬鬆</button></div>
+<span class="sh">紙張</span>
+<div class="papers" id="papers">
+<button data-p="auto"><span class="sw" style="background:linear-gradient(135deg,#fbfaf7 50%,#15191a 50%)"></span>跟隨系統</button>
+<button data-p="white"><span class="sw" style="background:#ffffff"></span>白色</button>
+<button data-p="sepia"><span class="sw" style="background:#f5ecd9"></span>米黃</button>
+<button data-p="night"><span class="sw" style="background:#121516"></span>夜間</button>
+</div>
+<p class="fnote">這些設定會套用到所有聖人傳記。</p>
+<p class="fnote" id="verNote">頁面版本：12月13日 13:24（若與最新發布時間不同，請關掉頁面再重新打開）</p>
+<p class="fnote">小技巧：在畫面左半邊往右滑開啟目錄，在右半邊往左滑開啟閱讀設定。</p>
+</div>
+</div>
+
+<nav class="fabs" id="fabs" aria-label="章節與頁面捲動">
+<button id="chPrev" aria-label="上一章"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14l5-5 5 5"/></svg><span>上一章</span></button>
+<button id="chNext" aria-label="下一章"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg><span>下一章</span></button>
+<button id="toTop" aria-label="回到頂端"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11l6-6 6 6M6 19h12"/></svg><span>頂端</span></button>
+</nav>
+<div class="toast" id="toast" role="status"><button class="tx" id="tX" aria-label="關閉提示">×</button><span id="toastT"></span><div class="tb"><button class="ghost" id="tNo">從頭讀</button><button class="ghost" id="tRecap">前情提要</button><button id="tGo">繼續閱讀</button></div></div>
+
+<script type="module" src="assets/reader.js"></script>
 </body>
 </html>

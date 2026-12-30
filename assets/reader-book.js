@@ -506,7 +506,7 @@ try{if('mediaSession' in navigator){const M=navigator.mediaSession;M.setActionHa
 
 /* ---- tap a paragraph: listen / highlight / note / copy ---- */
 const TAPSEL='.wrap p,.wrap li,.wrap h2,.wrap h3,.wrap h4,.wrap dt,.wrap dd,.wrap blockquote,.wrap .card';
-const pid=el=>{let h=5381;const t=el.textContent.trim();for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const pid=el=>{const legacy=el.dataset.noteKey||(el.closest('#book-dominic-silos')&&el.dataset.dominicNoteKey);if(legacy)return legacy;let h=5381;const t=el.textContent.trim();for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
 const marksOf=k=>{try{return JSON.parse(get('marks-'+k)||'{}')}catch(e){return{}}};
 const saveMarks=(k,m)=>put('marks-'+k,JSON.stringify(m));
 const paint=el=>{const bk=el.closest('.book');if(!bk)return;const m=marksOf(bk.dataset.key)[pid(el)]||{};el.classList.toggle('hl',!!m.h);el.classList.toggle('hasnote',!!m.n)};

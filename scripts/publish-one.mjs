@@ -1,0 +1,118 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import assert from 'node:assert/strict';
+import {parseArgs} from 'node:util';
+import {spawnSync} from 'node:child_process';
+import {renderBook,publishLocal,validSlug} from './render-book.mjs';
+import {hash,shellFiles,syncManifests} from './offline-manifest.mjs';
+import {preserveNoteKeys} from './note-keys.mjs';
+import {esc} from '../assets/reader-search.js';
+
+const releases=['assets/search-manifest.js','offline-manifest.js'];
+const soloFiles=[...shellFiles,...releases,'sw.js'];
+const read=(root,file)=>fs.readFileSync(path.join(root,file));
+const json=(root,file)=>JSON.parse(read(root,file));
+const save=(root,file,bytes)=>{
+ const dest=path.join(root,file);
+ fs.mkdirSync(path.dirname(dest),{recursive:true});
+ fs.writeFileSync(dest,bytes);
+};
+const replace=(text,from,to)=>{
+ assert.equal(text.split(from).length,2,'共用介面樣板已變更 '+from.slice(0,80));
+ return text.replace(from,()=>to);
+};
+const publicPath=(root,file)=>{
+ let current=root;
+ for(const part of file.split('/')){
+   assert.ok(part&&part!=='.'&&part!=='..','路徑超出範圍');
+   current=path.join(current,part);
+   if(fs.existsSync(current))assert.ok(!fs.lstatSync(current).isSymbolicLink(),'不處理符號連結 '+file);
+ }
+ return current;
+};
+export function buildSolo(root,entry){
+ const {slug,fragment,name}=entry,solo=path.join(root,slug);
+ for(const file of [...shellFiles.filter(file=>file!=='catalog.json'),fragment,'search/'+slug+'.json','sw.js'])
+   save(solo,file,read(root,file));
+ let html=read(root,'index.html').toString();
+ html=replace(html,'<title>聖人傳記</title>','<title>'+esc(name)+'｜聖人傳記</title>\n'+
+   '<meta name="robots" content="noindex">\n<link rel="canonical" href="https://leon3lai.github.io/saint-reader/'+slug+'/">');
+ html=html.replace(/^<meta name="claude:search"[^>]*>\n/m,'');
+ save(solo,'index.html',html);
+ save(solo,'catalog.json',JSON.stringify({version:1,books:[entry]},null,2)+'\n');
+ let app=read(root,'assets/reader.js').toString();
+ app=replace(app,"const requested=new URLSearchParams(location.search).get('b');","const requested="+JSON.stringify(slug)+";");
+ app=replace(app,"const get=k=>{try{return localStorage.getItem('preview-'+k)}catch(e){return null}};\nconst put=(k,v)=>{try{localStorage.setItem('preview-'+k,v)}catch(e){}};",
+  "const storageKey=k=>['marks-','listen-','pos-'].some(prefix=>k===prefix+"+JSON.stringify(slug)+")?'preview-'+k:"+JSON.stringify(slug==='dominic-silos'?'dominic-reader-':'single-reader-'+slug+'-')+"+k;\n"+
+  "const get=k=>{try{return localStorage.getItem(storageKey(k))}catch(e){return null}};\n"+
+  "const put=(k,v)=>{try{localStorage.setItem(storageKey(k),v)}catch(e){}};");
+ save(solo,'assets/reader.js',app);
+ save(solo,'assets/reader.css',read(root,'assets/reader.css').toString()+
+  '\n#home,#homeMain{display:none}\n.wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}\n');
+ syncManifests(solo,{solo:true});
+}
+
+export function publishOne({root,slug,source,approvedHash,mapping={},write=false,diff=false}){
+ assert.ok(validSlug(slug)&&slug!=='preview','無效或保留 slug');
+ assert.match(approvedHash,/^[a-f0-9]{64}$/,'必須提供核准稿 SHA-256');
+ assert.equal(hash(source),approvedHash,'原稿與核准 SHA-256 不符');
+ const catalog=json(root,'catalog.json');
+ const entry=catalog.books.find(book=>book.slug===slug);
+ assert.ok(entry,'需先備妥該 slug 的公開書目資料與 metadata');
+ const fragment='books/'+slug+'.html',index='search/'+slug+'.json',metaFile='books/'+slug+'.meta.json';
+ const meta=json(root,metaFile);
+ assert.deepEqual([meta.slug,meta.name,meta.english,meta.listed],[slug,entry.name,entry.english,entry.listed],'書名或正式書目身分不符');
+ assert.ok(mapping&&typeof mapping==='object'&&!Array.isArray(mapping),'筆記對應必須是 JSON 物件');
+ const before=read(root,fragment).toString();
+ const result=renderBook(source.toString('utf8'),meta,before);
+ result.html=preserveNoteKeys(before,result.html,mapping);
+ const common=['catalog.json',fragment,index,metaFile,...releases];
+ const solo=entry.listed?[]:[...soloFiles,fragment,index].map(file=>slug+'/'+file);
+ const allowed=new Set([...common,...solo]);
+ const stage=fs.mkdtempSync(path.join(os.tmpdir(),'saint-publish-'));
+ try{
+   const inputs=new Set([...shellFiles,'sw.js','preview/index.html',metaFile]);
+   for(const book of catalog.books){
+     assert.ok(validSlug(book.slug)&&book.fragment==='books/'+book.slug+'.html','書目路徑無效');
+     for(const file of [book.fragment,'search/'+book.slug+'.json',book.slug+'/index.html'])inputs.add(file);
+     const shell=book.slug+'/offline-manifest.js';
+     if(fs.existsSync(publicPath(root,shell)))inputs.add(shell);
+   }
+   for(const file of inputs)save(stage,file,fs.readFileSync(publicPath(root,file)));
+   publishLocal(stage,meta,result);
+   const rendered=json(stage,'catalog.json').books.find(book=>book.slug===slug);
+   const next={...entry,minutes:rendered.minutes,cardHtml:entry.cardHtml.replace(/(閱讀時間約\s*)\d+(\s*分鐘)/,(_,a,b)=>a+rendered.minutes+b)};
+   const output={...catalog,books:catalog.books.map(book=>book.slug===slug?next:book)};
+   save(stage,'catalog.json',JSON.stringify(output,null,2)+'\n');
+   if(!entry.listed)buildSolo(stage,next);
+   syncManifests(stage);
+   for(const file of inputs)if(!allowed.has(file))
+     assert.equal(hash(read(stage,file)),hash(read(root,file)),'超出指定單書範圍 '+file);
+   const changes=[];
+   for(const file of allowed){
+     const dest=publicPath(root,file),nextBytes=read(stage,file);
+     const previous=fs.existsSync(dest)?hash(fs.readFileSync(dest)):null,sha256=hash(nextBytes);
+     if(previous!==sha256)changes.push({file,previous,sha256});
+   }
+   if(diff)for(const {file,previous} of changes){
+     const result=spawnSync('git',['diff','--no-index','--',previous?path.join(root,file):'/dev/null',path.join(stage,file)],{encoding:'utf8',maxBuffer:8e6});
+     if(result.error||result.status!==1)throw result.error||new Error(result.stderr);
+     process.stderr.write(result.stdout);
+   }
+   if(write)for(const {file} of changes)save(root,file,read(stage,file));
+   return {slug,mode:write?'write-local':'dry-run',words:result.words,minutes:result.minutes,changes};
+ }finally{fs.rmSync(stage,{recursive:true,force:true})}
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
+ const {values}=parseArgs({options:{
+   slug:{type:'string'},source:{type:'string'},'approved-sha256':{type:'string'},
+   'note-map':{type:'string'},write:{type:'boolean'},diff:{type:'boolean'}
+ }});
+ assert.ok(values.slug&&values.source&&values['approved-sha256'],'需指定 --slug、--source、--approved-sha256');
+ console.log(JSON.stringify(publishOne({
+   root:path.resolve(import.meta.dirname,'..'),slug:values.slug,source:fs.readFileSync(values.source),
+   approvedHash:values['approved-sha256'],mapping:values['note-map']?JSON.parse(fs.readFileSync(values['note-map'])):{},write:values.write,diff:values.diff
+ }),null,2));
+}

@@ -38,8 +38,15 @@ export function validate(root){
   for(const k of Object.keys(data))assert.ok(ids.has(k),'orphan recap '+k);
   if(!Object.keys(data).length)warnings.push('既有前情提要尚空：'+b.slug+'（原貌保留，另行補寫）');
   const redirect=fs.readFileSync(path.join(root,b.slug,'index.html'),'utf8');
-  assert.ok(redirect.includes('../?b='+b.slug),'old direct URL '+b.slug);
-  assert.match(redirect,/location\.replace\([^\n]+\+location\.hash\)/,'chapter hash redirect '+b.slug);
+  if(!b.listed&&fs.existsSync(path.join(root,b.slug,'offline-manifest.js'))){
+   assert.ok(redirect.includes('assets/reader.js')&&redirect.includes('/'+b.slug+'/'),'單篇預覽入口 '+b.slug);
+   const soloCatalog=JSON.parse(fs.readFileSync(path.join(root,b.slug,'catalog.json'),'utf8'));
+   assert.deepEqual(soloCatalog.books,[b],'單篇預覽書目 '+b.slug);
+   assert.equal(fs.readFileSync(path.join(root,b.slug,b.fragment),'utf8'),f,'單篇預覽正文 '+b.slug);
+  }else{
+   assert.ok(redirect.includes('../?b='+b.slug),'old direct URL '+b.slug);
+   assert.match(redirect,/location\.replace\([^\n]+\+location\.hash\)/,'chapter hash redirect '+b.slug);
+  }
  }
  return {books:catalog.books.length,listed:catalog.books.filter(b=>b.listed).length,indexChars:index.length,warnings};
 }
