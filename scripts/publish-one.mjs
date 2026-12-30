@@ -55,12 +55,45 @@ export function buildSolo(root,entry){
  syncManifests(solo,{solo:true});
 }
 
-export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=false,metadata,write=false,diff=false}){
+function standalonePackage({root,stage,slug,files,approvedHash,packageDir,write,diff}){
+ let destination;
+ if(packageDir){
+   const absolute=path.resolve(packageDir);
+   destination=path.join(fs.realpathSync(path.dirname(absolute)),path.basename(absolute));
+   const relative=path.relative(fs.realpathSync(root),destination);
+   assert.ok(relative==='..'||relative.startsWith('..'+path.sep),'單篇包必須輸出到 checkout 之外');
+   assert.ok(!exists(destination),'單篇包輸出路徑已存在');
+ }
+ assert.ok(!write||destination,'寫入單篇包必須指定 --package-dir');
+ const changes=files.map(file=>({file,previous:null,sha256:hash(read(stage,file))}));
+ if(diff)for(const {file} of changes)showDiff(root,stage,file,null);
+ if(write){
+   fs.mkdirSync(destination);
+   try{
+     for(const {file} of changes)save(destination,file,read(stage,file));
+     save(destination,'SHA256SUMS',changes.map(({file,sha256})=>sha256+'  '+file+'\n').join(''));
+   }catch(error){
+     fs.rmSync(destination,{recursive:true,force:true});
+     throw error;
+   }
+ }
+ return {slug,mode:write?'standalone-written':'standalone-dry-run',approvedHash,checksums:'SHA256SUMS',changes};
+}
+
+function showDiff(root,stage,file,previous){
+ const result=spawnSync('git',['diff','--no-index','--',previous?path.join(root,file):'/dev/null',path.join(stage,file)],{encoding:'utf8',maxBuffer:8e6});
+ if(result.error||result.status!==1)throw result.error||new Error(result.stderr);
+ process.stderr.write(result.stdout);
+}
+
+export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=false,metadata,standaloneOnly=false,packageDir,write=false,diff=false}){
  assert.ok(validSlug(slug)&&slug!=='preview','無效或保留 slug');
  assert.match(approvedHash,/^[a-f0-9]{64}$/,'必須提供核准稿 SHA-256');
  assert.equal(hash(source),approvedHash,'原稿與核准 SHA-256 不符');
  const catalog=json(root,'catalog.json');
  const entry=catalog.books.find(book=>book.slug===slug);
+ assert.ok(standaloneOnly||!packageDir,'--package-dir 僅用於 --standalone-only');
+ assert.ok(!standaloneOnly||!entry?.listed,'正式書目不得輸出為隔離單篇包');
  const fragment='books/'+slug+'.html',index='search/'+slug+'.json',metaFile='books/'+slug+'.meta.json';
  assert.ok(mapping&&typeof mapping==='object'&&!Array.isArray(mapping),'筆記對應必須是 JSON 物件');
  let meta,before='';
@@ -95,7 +128,7 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
  try{
    const inputs=new Set([...shellFiles,'sw.js','preview/index.html']);
    if(entry)inputs.add(metaFile);
-   for(const book of catalog.books){
+   for(const book of standaloneOnly?[]:catalog.books){
      assert.ok(validSlug(book.slug)&&book.fragment==='books/'+book.slug+'.html','書目路徑無效');
      for(const file of [book.fragment,'search/'+book.slug+'.json',book.slug+'/index.html'])inputs.add(file);
      const shell=book.slug+'/offline-manifest.js';
@@ -108,6 +141,10 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
    const output={...catalog,books:entry?catalog.books.map(book=>book.slug===slug?next:book):[...catalog.books,next]};
    save(stage,'catalog.json',JSON.stringify(output,null,2)+'\n');
    if(!next.listed)buildSolo(stage,next);
+   if(standaloneOnly){
+     const plan=standalonePackage({root,stage,slug,files:solo,approvedHash,packageDir,write,diff});
+     return {...plan,words:result.words,minutes:result.minutes};
+   }
    syncManifests(stage);
    for(const file of inputs)if(!allowed.has(file))
      assert.equal(hash(read(stage,file)),hash(read(root,file)),'超出指定單書範圍 '+file);
@@ -117,11 +154,7 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
      const previous=fs.existsSync(dest)?hash(fs.readFileSync(dest)):null,sha256=hash(nextBytes);
      if(previous!==sha256)changes.push({file,previous,sha256});
    }
-   if(diff)for(const {file,previous} of changes){
-     const result=spawnSync('git',['diff','--no-index','--',previous?path.join(root,file):'/dev/null',path.join(stage,file)],{encoding:'utf8',maxBuffer:8e6});
-     if(result.error||result.status!==1)throw result.error||new Error(result.stderr);
-     process.stderr.write(result.stdout);
-   }
+   if(diff)for(const {file,previous} of changes)showDiff(root,stage,file,previous);
    if(write)for(const {file} of changes)save(root,file,read(stage,file));
    return {slug,mode:write?'write-local':'dry-run',words:result.words,minutes:result.minutes,changes};
  }finally{fs.rmSync(stage,{recursive:true,force:true})}
@@ -130,12 +163,13 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
 if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
  const {values}=parseArgs({options:{
    slug:{type:'string'},source:{type:'string'},'approved-sha256':{type:'string'},
-   'note-map':{type:'string'},'new-preview':{type:'boolean'},meta:{type:'string'},write:{type:'boolean'},diff:{type:'boolean'}
+   'note-map':{type:'string'},'new-preview':{type:'boolean'},meta:{type:'string'},'standalone-only':{type:'boolean'},'package-dir':{type:'string'},write:{type:'boolean'},diff:{type:'boolean'}
  }});
  assert.ok(values.slug&&values.source&&values['approved-sha256'],'需指定 --slug、--source、--approved-sha256');
  console.log(JSON.stringify(publishOne({
    root:path.resolve(import.meta.dirname,'..'),slug:values.slug,source:fs.readFileSync(values.source),
    approvedHash:values['approved-sha256'],newPreview:values['new-preview'],
+   standaloneOnly:values['standalone-only'],packageDir:values['package-dir'],
    metadata:values.meta?JSON.parse(fs.readFileSync(values.meta)):undefined,mapping:values['note-map']?JSON.parse(fs.readFileSync(values['note-map'])):{},write:values.write,diff:values.diff
  }),null,2));
 }

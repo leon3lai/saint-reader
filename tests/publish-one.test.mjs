@@ -39,6 +39,22 @@ test('single-book dry run, legacy notes and preview manifest are repeatable',t=>
  assert.equal(fs.readFileSync(target,'utf8'),before);
  assert.ok(preview.changes.some(x=>x.file==='sample/offline-manifest.js'));
  assert.ok(preview.changes.every(x=>!x.file.includes('other')));
+ const packageParent=fs.mkdtempSync(path.join(os.tmpdir(),'saint-solo-package-'));
+ t.after(()=>fs.rmSync(packageParent,{recursive:true,force:true}));
+ const packageDir=path.join(packageParent,'out');
+ const soloArgs={...args,standaloneOnly:true,packageDir};
+ const plan=publishOne(soloArgs);
+ assert.ok(!fs.existsSync(packageDir));
+ assert.ok(plan.changes.every(change=>change.file.startsWith(slug+'/')));
+ assert.deepEqual(publishOne({...soloArgs,write:true}).changes,plan.changes);
+ assert.equal(fs.readFileSync(target,'utf8'),before);
+ assert.match(fs.readFileSync(path.join(packageDir,'sample/books/sample.html'),'utf8'),
+   new RegExp('data-note-key="'+noteKey('從前住在修院。')+'"'));
+ for(const {file,sha256} of plan.changes)assert.equal(hash(fs.readFileSync(path.join(packageDir,file))),sha256);
+ assert.equal(fs.readFileSync(path.join(packageDir,'SHA256SUMS'),'utf8'),
+   plan.changes.map(({file,sha256})=>sha256+'  '+file+'\n').join(''));
+ assert.throws(()=>publishOne({...soloArgs,write:true}),/輸出路徑已存在/);
+ assert.throws(()=>publishOne({...soloArgs,packageDir:path.join(root,'output'),write:true}),/checkout 之外/);
  const applied=publishOne({...args,write:true});
  assert.deepEqual(applied.changes,preview.changes);
  assert.match(fs.readFileSync(target,'utf8'),new RegExp('data-note-key="'+noteKey('從前住在修院。')+'"'));
@@ -65,6 +81,7 @@ test('published shelf membership and unrelated cards survive a listed-book updat
  const meta=JSON.parse(fs.readFileSync(metaPath));meta.listed=true;meta.card={tags:['修士'],description:'說明',lifeAndFeast:'紀念'};
  meta.navHtml=bookNav(null,null);fs.writeFileSync(metaPath,JSON.stringify(meta,null,2)+'\n');
  const input=Buffer.from(source('從前住在修院。'));
+ assert.throws(()=>publishOne({root,slug:'sample',source:input,approvedHash:hash(input),standaloneOnly:true}),/正式書目/);
  publishOne({root,slug:'sample',source:input,approvedHash:hash(input),write:true});
  assert.deepEqual(JSON.parse(fs.readFileSync(catalogPath)),catalog);
  assert.match(fs.readFileSync(path.join(root,'sample/index.html'),'utf8'),/location.replace/);
@@ -84,6 +101,9 @@ test('first preview is unlisted, isolated and rejects existing paths',t=>{
  fs.symlinkSync('missing.json',orphan);
  assert.throws(()=>publishOne(args),/符號連結/);
  fs.unlinkSync(orphan);
+ const standalone=publishOne({...args,standaloneOnly:true});
+ assert.ok(standalone.changes.some(change=>change.file===slug+'/index.html'));
+ assert.ok(standalone.changes.every(change=>change.file.startsWith(slug+'/')));
  const planned=publishOne(args);
  assert.equal(fs.readFileSync(catalogPath,'utf8'),catalog);
  assert.ok(!fs.existsSync(path.join(root,slug)));
