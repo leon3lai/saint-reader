@@ -64,7 +64,7 @@ function verifyRelease(dir,files,slug,{legacy=false}={}){
 }
 function verifyTarget(target,slug){
   const gitRoot=execFileSync('git',['-C',target,'rev-parse','--show-toplevel'],{encoding:'utf8'}).replace(/\r?\n$/,'');
-  assert.equal(path.relative(target,gitRoot),'','目標必須是 Git checkout 根目錄');
+  assert.equal(path.relative(target,plainDirectory(gitRoot)),'','目標必須是 Git checkout 根目錄');
   const shelf=documentOf(read(path.join(target,'index.html')));
   const cards=[...shelf.querySelectorAll('a.bookcard')];
   const catalog=path.join(target,'catalog.json');

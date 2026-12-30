@@ -10,5 +10,6 @@ export function plainDirectory(file){
     assert.ok(fs.lstatSync(current,{throwIfNoEntry:false})?.isDirectory(),
       '目錄不存在或是符號連結：'+current);
   }
-  return absolute;
+  // Resolve drive spelling and DOS 8.3 aliases only after checking every component.
+  return fs.realpathSync.native(absolute);
 }
