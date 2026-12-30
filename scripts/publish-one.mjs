@@ -66,7 +66,7 @@ function standalonePackage({root,stage,slug,files,approvedHash,packageDir,write,
    const absolute=path.resolve(packageDir);
    destination=path.join(plainDirectory(path.dirname(absolute)),path.basename(absolute));
    const relative=path.relative(plainDirectory(root),destination);
-   assert.ok(relative==='..'||relative.startsWith('..'+path.sep),'單篇包必須輸出到 checkout 之外');
+   assert.ok(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep),'單篇包必須輸出到 checkout 之外');
    assert.ok(!exists(destination),'單篇包輸出路徑已存在');
  }
  assert.ok(!write||destination,'寫入單篇包必須指定 --package-dir');
