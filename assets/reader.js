@@ -227,7 +227,7 @@ const toast=$('toast');let toastT=0;
 const showToast=()=>{toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),20000);};
 let reading=null,readingLoad=null;
 const loadReading=()=>readingLoad??=(Promise.all([
-  import('./reader-book.js'),import('../tts-pronunciation.js').catch(()=>{})
+  import('./reader-book.js'),import('./reader-speech.js'),import('../tts-pronunciation.js').catch(()=>{})
 ]).then(([{createBookReader}])=>reading=createBookReader({$,root,glide,closeAll,esc,get,put,placeOf,posKey,posOf,snipOf,chOf,anchor,scrim,getBook:()=>book,getReadable:()=>readable,toast,showToast})).catch(error=>{readingLoad=null;throw error}));
 let routeGeneration=0;
 const route=async()=>{

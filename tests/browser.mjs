@@ -68,7 +68,16 @@ try{
  },id);
  page.on('pageerror',e=>summary.errors.push(e.message));
  page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.url().includes('/search/'))indexRequests.push(r.url());if(r.url().endsWith('/assets/search-manifest.js'))releaseRequests.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
- await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
+ // Hold the entry response so serial module discovery cannot pass this check.
+ let resumeEntry;
+ const entryGate=new Promise(resolve=>{resumeEntry=resolve});
+ await page.route('**/assets/reader.js',async route=>{await entryGate;await route.continue()},{times:1});
+ const startup=page.goto(origin);
+ try{
+   await Promise.all(['reader-offline.js','reader-search.js'].map(file=>
+     page.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/assets/'+file))));
+ }finally{resumeEntry()}
+ await startup;await page.waitForFunction(()=>document.body.classList.contains('home'));
  assert.equal(await page.locator('.bookcard').count(),7);
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
  assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
@@ -79,8 +88,17 @@ try{
  mark('cold shelf loads the search module without fetching book controls or speech code');
  const lucyCard=page.locator('.bookcard[data-key=lucy] small').last();
  assert.match(await lucyCard.textContent(),/^閱讀時間約 37 分鐘/);
- await page.locator('.bookcard[data-key="adelaide"]').click();
+ let resumeBookControls;
+ const bookControlsGate=new Promise(resolve=>{resumeBookControls=resolve});
+ await page.route('**/assets/reader-book.js',async route=>{await bookControlsGate;await route.continue()},{times:1});
+ const opening=Promise.all(['books/adelaide.html','assets/reader-speech.js'].map(file=>
+   page.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/'+file))));
+ try{
+   await page.locator('.bookcard[data-key="adelaide"]').click();
+   await opening;
+ }finally{resumeBookControls()}
  await page.waitForSelector('#book-adelaide:visible');
+ mark('first book starts its fragment and speech dependency without waiting for the controls response');
  assert.equal(requested.length,1);
  assert.equal(await page.locator('#book-adelaide h1').textContent(),'聖女阿德萊德');
  assert.ok(await page.locator('#dlist a[data-to]').count()>10);
