@@ -167,8 +167,13 @@ try{
   assert.deepEqual(cachedBook(await cacheKeys(page,primary),primary),cachedBook(oldKeys,primary));
   log('old controlled tab still reads the old offline release while the update waits');
 
-  await offline(false);await page.close();
-  // Closing the last controlled page starts activation; cache cleanup may still be in progress.
+  // Close before reconnect so this retiring client cannot start another update.
+  await page.close();await offline(false);
+  await other.waitForFunction(async scope=>{
+    const reg=await navigator.serviceWorker.getRegistration(scope);
+    return reg?.active?.state==='activated'&&!reg.waiting&&!reg.installing;
+  },origin+primary+'/');
+  // Check cleanup independently of worker state.
   let pruned;
   for(let attempt=0;attempt<100;attempt++){
     pruned=await cacheKeys(other,primary);

@@ -127,6 +127,7 @@ self.addEventListener('message',event=>{
 // Existing tabs keep their documents and playback state.
 self.addEventListener('message',event=>{
   const port=event.ports[0],type=event.data?.type;
+  if(port&&type==='reader-revision'){port.postMessage(revision);return}
   if(!port||!['listed-books','apply-release'].includes(type))return;
   event.waitUntil((async()=>{
     try{

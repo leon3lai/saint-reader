@@ -11,6 +11,7 @@ on:
       - 'books/**'
       - 'search/**'
       - '*/index.html'
+      - 'dominic-silos/**'
       - 'scripts/**'
       - 'tests/**'
       - 'package*.json'
@@ -45,7 +46,6 @@ jobs:
       - run: node --test tests/install-standalone.test.mjs tests/publish-one.test.mjs
 
   browser:
-    if: github.event_name == 'pull_request'
     name: Browser regression (${{ matrix.browser }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15

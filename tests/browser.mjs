@@ -238,6 +238,28 @@ try{
  for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(scripts.has(file),file);
  assert.deepEqual(await page.evaluate(()=>window.__unlockInGesture),[true]);
  mark('direct book has speech ready and unlocks during the first trusted gesture');
+ const failedSpeech=async pattern=>{
+   await page.locator('#tNow:visible').waitFor();
+   assert.match(await page.locator('#tNow').textContent(),pattern);
+   assert.equal(await page.locator('.book .speaking').count(),0);
+   assert.equal(await page.locator('#tPlay').getAttribute('aria-label'),'播放');
+ };
+ await page.evaluate(()=>window.__failSpeech('synthesis-failed'));
+ await failedSpeech(/朗讀已中斷/);
+ await page.evaluate(()=>{
+   window.restoreVoices=speechSynthesis.getVoices;
+   speechSynthesis.getVoices=()=>[{lang:'en-US',name:'English'}];
+ });
+ await page.locator('#tPlay').click();
+ await failedSpeech(/沒有可用的中文語音/);
+ const countBeforeRetry=await page.evaluate(()=>window.__utterances.length);
+ await page.evaluate(()=>{speechSynthesis.getVoices=window.restoreVoices});
+ await page.locator('#tPlay').click();
+ await page.waitForFunction(n=>window.__utterances.length>n,countBeforeRetry);
+ await page.locator('.book .speaking').waitFor();
+ await page.evaluate(()=>window.__failSpeech('not-allowed'));
+ await failedSpeech(/允許瀏覽器/);
+ mark('collapsed player shows errors, clears highlighting and retries after a Chinese voice appears');
  await go('?b=dominic-silos#dominic-silos-s15');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-s15');
  const speechOptions=await page.locator('#tVoice').evaluate(el=>el._vs.map(v=>v.voiceURI));
  assert.deepEqual(speechOptions,['mock-tw','mock-tw-2','mock-cn','mock-yue']);
@@ -323,6 +345,35 @@ try{
    throw new Error('Glyph '+i+' did not follow: '+JSON.stringify(geometry),{cause:error});
   }
  }
+ await page.waitForTimeout(300);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const landing=await page.evaluate(async()=>{
+  const range=document.createRange(),node=document.querySelector('#follow-fixture').lastChild;
+  const frames=[];
+  window.__speechBoundary(1);
+  const start=performance.now();
+  while(performance.now()-start<350){
+    await new Promise(requestAnimationFrame);
+    frames.push(scrollY);
+  }
+  range.setStart(node,0);range.setEnd(node,1);
+  const r=range.getBoundingClientRect(),top=document.querySelector('.topbar').getBoundingClientRect().bottom+6;
+  const bottom=document.querySelector('#player').getBoundingClientRect().top-6;
+  return {steps:new Set(frames).size,ratio:((r.top+r.bottom)/2-top)/(bottom-top),gap:bottom-r.bottom,line:parseFloat(getComputedStyle(node.parentElement).lineHeight)};
+ });
+ console.log('follow landing',landing);
+ assert.ok(landing.steps>=3&&landing.ratio>.34&&landing.ratio<.51&&landing.gap>=landing.line);
+ const settled=await page.evaluate(()=>scrollY);
+ await page.evaluate(()=>[2,3,4].forEach(i=>window.__speechBoundary(i)));
+ await page.waitForTimeout(250);
+ assert.equal(await page.evaluate(()=>scrollY),settled);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.evaluate(()=>[19,38,58].forEach(i=>window.__speechBoundary(i)));
+ await glyphInView(58);
+ const reduced=await page.evaluate(()=>scrollY);
+ await page.waitForTimeout(250);
+ assert.equal(await page.evaluate(()=>scrollY),reduced);
+ await page.emulateMedia({reducedMotion:'no-preference'});
  mark('large inline paragraph follows actual glyphs through the first utterance');
  const beforeZoom=await page.locator('#zv').textContent();
  const savedZoom=await page.evaluate(()=>localStorage.getItem('preview-zoom'));
@@ -335,6 +386,7 @@ try{
  await glyphInView(58);
  mark('using the real text zoom control keeps the speaking glyph visible without pausing');
 
+ const manualOrigin=await page.evaluate(()=>scrollY);
  if(engine==='webkit'){
    // Playwright does not expose wheel input for its mobile WebKit profile.
    await page.evaluate(()=>{
@@ -351,6 +403,15 @@ try{
  await page.evaluate(()=>window.__speechBoundary(59));
  await page.waitForTimeout(3200);
  assert.equal(await page.evaluate(()=>scrollY),manualPosition);
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),manualOrigin);
+ await glyphInView(59);
+ await page.locator('#tReturn').waitFor({state:'hidden'});
+ await page.evaluate(()=>window.__speechBoundary(1));
+ await page.locator('#tReturn').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>scrollY),manualOrigin);
+ await page.evaluate(()=>window.__speechBoundary(59));
+ await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),manualPosition);
+ await page.locator('#tReturn').waitFor({state:'visible'});
  await page.locator('#tReturn').tap();await glyphInView(59);
  mark('manual scroll stays detached and return restores the current glyph');
  await page.evaluate(()=>window.__endSpeech());
@@ -368,12 +429,16 @@ try{
  assert.equal(await page.locator('#tReturn').isHidden(),true);
  mark('second utterance remains visible after landscape, larger type and player expansion');
  await page.evaluate(()=>document.activeElement?.blur());
+ await page.waitForTimeout(300);
  await page.keyboard.press('PageUp');
+ // Mobile engines may dispatch PageUp without moving the document.
+ // Advance the speech beyond the visible line while keyboard takeover is active.
+ await page.evaluate(()=>window.__speechBoundary(57));
  await page.locator('#tReturn').waitFor({state:'visible'});
  await page.waitForTimeout(400);
  await page.locator('#tReturn').click();
- await glyphInView(102);
- mark('a manual keyboard scroll pauses following, and return restores the same glyph');
+ await glyphInView(117);
+ mark('a manual keyboard scroll pauses following, and return restores the current glyph');
  await page.evaluate(value=>{
    if(value===null)localStorage.removeItem('preview-zoom');
    else localStorage.setItem('preview-zoom',value);

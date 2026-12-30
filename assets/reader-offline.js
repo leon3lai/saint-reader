@@ -82,9 +82,14 @@ export function createOffline(notice){
     notice.hidden=!notice.textContent;
   };
   const worker=navigator.serviceWorker;
+  // Pin the label to this document, even if another tab activates an update.
+  const initialWorker=worker?.controller;
   const registered=worker?.register(new URL('../sw.js',import.meta.url),{updateViaCache:'none'})
     .then(value=>{
       registration=value;
+      worker.ready.then(ready=>ask(initialWorker||ready.active,'reader-revision'))
+        .then(id=>{document.getElementById('verNote').textContent='頁面版本：'+id})
+        .catch(()=>{});
       const update=()=>{waiting=!!value.waiting;render();inspect();if(!waiting&&!busy)panel.hidden=true};
       value.addEventListener('updatefound',()=>value.installing?.addEventListener('statechange',update));
       value.installing?.addEventListener('statechange',update);

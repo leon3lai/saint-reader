@@ -70,6 +70,7 @@ try{
   assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),false,'first book opens before install completes');
   holdInstall=false;releaseInstall();
   await page.waitForFunction(()=>navigator.serviceWorker.controller&&document.querySelector('#offlineNotice').textContent.includes('已儲存'));
+  await page.waitForFunction(id=>document.querySelector('#verNote').textContent.endsWith(id),initial);
   assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL.endsWith('/saint-reader/sw.js')),true);
   assert.deepEqual(await page.evaluate(async()=>{
     const names=await caches.keys(),cache=await caches.open(names.find(n=>n.endsWith(':books')));
@@ -237,7 +238,7 @@ try{
   await next.addInitScript(()=>{
     Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}}});
     Object.defineProperty(window,'speechSynthesis',{value:{
-      getVoices:()=>[],addEventListener(){},pause(){this.paused=true},resume(){this.paused=false},
+      getVoices:()=>[{name:'測試',lang:'zh-TW',voiceURI:'mock'}],addEventListener(){},pause(){this.paused=true},resume(){this.paused=false},
       cancel(){this.speaking=false},speak(u){if(u.text.trim()){this.speaking=true;u.onstart?.({})}}
     }});
   });
@@ -281,6 +282,7 @@ try{
   await context.setOffline(false);
   await shelf.getByRole('button',{name:'重試',exact:true}).click();
   await shelf.waitForSelector('.bookcard[data-key='+added.slug+']',{timeout:12000});
+  await shelf.waitForFunction(id=>document.querySelector('#verNote').textContent.endsWith(id),revision);
   assert.equal(await next.evaluate(()=>speechSynthesis.speaking&&!speechSynthesis.paused),true);
   await visible(next,'#mesmin-c2');
   assert.deepEqual(await shelf.evaluate(()=>[localStorage.getItem('preview-zoom'),localStorage.getItem('preview-marks-mesmin')]),['1.3','{}']);
