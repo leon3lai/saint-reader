@@ -238,6 +238,28 @@ try{
  for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(scripts.has(file),file);
  assert.deepEqual(await page.evaluate(()=>window.__unlockInGesture),[true]);
  mark('direct book has speech ready and unlocks during the first trusted gesture');
+ const failedSpeech=async pattern=>{
+   await page.locator('#tNow:visible').waitFor();
+   assert.match(await page.locator('#tNow').textContent(),pattern);
+   assert.equal(await page.locator('.book .speaking').count(),0);
+   assert.equal(await page.locator('#tPlay').getAttribute('aria-label'),'播放');
+ };
+ await page.evaluate(()=>window.__failSpeech('synthesis-failed'));
+ await failedSpeech(/朗讀已中斷/);
+ await page.evaluate(()=>{
+   window.restoreVoices=speechSynthesis.getVoices;
+   speechSynthesis.getVoices=()=>[{lang:'en-US',name:'English'}];
+ });
+ await page.locator('#tPlay').click();
+ await failedSpeech(/沒有可用的中文語音/);
+ const countBeforeRetry=await page.evaluate(()=>window.__utterances.length);
+ await page.evaluate(()=>{speechSynthesis.getVoices=window.restoreVoices});
+ await page.locator('#tPlay').click();
+ await page.waitForFunction(n=>window.__utterances.length>n,countBeforeRetry);
+ await page.locator('.book .speaking').waitFor();
+ await page.evaluate(()=>window.__failSpeech('not-allowed'));
+ await failedSpeech(/允許瀏覽器/);
+ mark('collapsed player shows errors, clears highlighting and retries after a Chinese voice appears');
  await go('?b=dominic-silos#dominic-silos-s15');await page.waitForSelector('#book-dominic-silos:visible');await waitInView('dominic-silos-s15');
  const speechOptions=await page.locator('#tVoice').evaluate(el=>el._vs.map(v=>v.voiceURI));
  assert.deepEqual(speechOptions,['mock-tw','mock-tw-2','mock-cn','mock-yue']);

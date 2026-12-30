@@ -72,3 +72,14 @@ node scripts/install-standalone.mjs --package "$NEW_OUTPUT" --slug "$SLUG" --tar
 
 Windows 請使用 Node.js 24。在 PowerShell 中將含空格或中文的路徑加上雙引號，例如 `--target "C:\工作區\聖人網站"`。候選包、輸出目錄的上層及目標 checkout 應使用實際路徑，工具會拒絕含符號連結或 junction 的路徑。
 現行網站的 Windows checkout 建議使用 `git -c core.autocrlf=false clone https://github.com/leon3lai/saint-reader.git` 新建，以保留既有已發布離線檔案的校驗位元組。若舊 checkout 已將檔案轉成 CRLF，套用器會拒絕校驗不符的既有單篇。
+
+## 六類發布關卡
+
+Node 24 執行 `npm ci`，再執行 `npm exec -- playwright-core install chromium webkit`。本機用 `npm run test:release` 驗證預設引擎。PR 或手動執行 Validate reader 會分開跑 validate、單元測試、Windows 工具及 Chromium／WebKit。發布前核對相同提交全綠和實際畫面。
+
+1. 手機與桌面。窄螢幕、大字、轉向、鍵盤焦點與觸控。
+2. 書目、搜尋、章節與網址。正式卡片、獨立預覽、舊連結、精確跳轉。
+3. 朗讀跟隨。長段、手動接管、返回、暫停和續播。
+4. 設定、筆記與位置。重開後確認原設定、標記與進度。
+5. 離線、重連與換版。已讀和未讀、更新失敗重試、多分頁互不打斷。
+6. 實際操作與失敗提示。開書、開設定核對版本、播放、模擬無中文語音和播放失敗，檢視提示與反白。記錄實際走讀的畫面及未測項目，模擬語音無法驗證實機音質。

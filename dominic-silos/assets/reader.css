@@ -377,5 +377,9 @@ html:has(body.playing){overflow-anchor:none}
 
 .offline-notice{margin:.5em auto;font-size:.8rem}
 
+.player.speech-error .pnow{display:flex}
+.player.speech-error #tNow{white-space:normal}
+
 #home,#homeMain{display:none}
+#routeStatus{margin-top:calc(52px + 1em)}
 .wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}

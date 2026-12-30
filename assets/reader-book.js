@@ -9,6 +9,7 @@ const player=$('player');
 const tts={on:false,playing:false,items:[],i:0,parts:[],pi:0,voice:null,rate:(+get('tts-rate')>=0.5&&+get('tts-rate')<=2?+get('tts-rate'):1.1),pitch:+(get('tts-pitch')||1),
   follow:get('tts-follow')!=='0',heads:false,skipRefs:get('tts-skiprefs')!=='0',sleepAt:0,sleepCh:false,startCh:null,gen:0,keep:null};
 /* List the browser’s Chinese voices with Taiwanese Mandarin first. */
+const missingVoice='目前沒有可用的中文語音。請在裝置設定安裝中文語音後重試。';
 const voicesZh=()=>synth?synth.getVoices().filter(v=>/^(zh|cmn|yue)([-_]|$)/i.test(v.lang)):[];
 const fillVoices=()=>{
   const sel=$('tVoice');let vs=voicesZh();
@@ -37,13 +38,29 @@ const fillVoices=()=>{
   sel.innerHTML=(vs.length?vs.map((v,k)=>'<option value="'+k+'">'+esc(lab(v))+'</option>').join(''):'<option>這台手機沒有中文聲音</option>');
   const saved=get('tts-voice');let k=vs.findIndex(v=>v.voiceURI===saved);if(k<0)k=Math.max(0,vs.findIndex(v=>v.name===saved));
   tts.voice=vs[k]||null;sel._vs=vs;sel._k=k;
-  sel.value=String(k);
-  $('tVoiceNote').textContent='顯示此瀏覽器提供的所有中文語音；實際可用項目依手機與瀏覽器而異。';
+  sel.selectedIndex=k;
+  $('tVoiceNote').textContent=!vs.length?missingVoice:'顯示此瀏覽器提供的所有中文語音；實際可用項目依手機與瀏覽器而異。';
 };
 window.__fillVoices=fillVoices;
 fillVoices();
 if(synth){synth.addEventListener?.('voiceschanged',fillVoices);if('onvoiceschanged' in synth)synth.onvoiceschanged=fillVoices}
-$('tTry').addEventListener('click',()=>{if(!synth)return;unlock();if(tts.playing)pause();synth.cancel();setTimeout(()=>{const u=new SpeechSynthesisUtterance('您好，這是聖人傳記的語音導讀，現在試聽這個聲音。');u.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;window.__tryU=u;synth.speak(u)},150)});
+$('tTry').addEventListener('click',()=>{
+  fillVoices();
+  if(!tts.voice){speechError(missingVoice);return}
+  unlock();
+  if(tts.playing)pause();
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance('您好，這是聖人傳記的語音導讀，現在試聽這個聲音。');
+  u.lang=tts.voice.lang;u.voice=tts.voice;u.rate=tts.rate;u.pitch=tts.pitch;
+  window.__tryU=u;
+  u.onerror=()=>{
+    if(window.__tryU===u&&!tts.playing&&tts.on)speechError('試聽失敗，請換一個中文語音再試。');
+  };
+  setTimeout(()=>{
+    if(window.__tryU!==u||tts.playing||!tts.on)return;
+    try{synth.speak(u)}catch{u.onerror()}
+  },150);
+});
 $('tVoice').addEventListener('change',e=>{const el=e.target;
   const v=el._vs&&el._vs[+el.value];if(!v)return;
   tts.voice=v;el._k=+el.value;put('tts-voice',v.voiceURI||v.name);
@@ -89,6 +106,7 @@ const buildItems=(keepPlace)=>{
 };
 const curItemCh=()=>{const el=tts.items[tts.i];return el?el.closest('section'):null};
 const status=()=>{
+  player.classList.remove('speech-error');
   const el=tts.items[tts.i];const ch=el&&el.closest('section')?.querySelector('h2')?.textContent;
   $('tState').textContent=tts.playing?'朗讀中':(tts.on?'已暫停':'語音導讀');
   let extra='';
@@ -277,14 +295,21 @@ let unlocked=false;
 const unlock=()=>{if(!A.dataset.ok){A.dataset.ok=1;A.src='data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';A.play().catch(()=>{})}if(unlocked||!synth)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.rate=2;synth.speak(u);unlocked=true}catch(e){}};
 let watch=0;
 /* An OS/browser interruption is not a completed sentence. Replay from the last confirmed boundary, or the beginning of this part when none is available. */
-const interruptedSpeech=()=>{
-  if(!tts.playing)return;
-  if(tts.bound<0)tts.uStart=0;
-  pause();
-  $('tNow').textContent='朗讀已中斷，已保留進度。點選播放即可繼續。';
-  $('tNow').style.whiteSpace='normal';
+const speechError=message=>{
+  if(tts.playing){
+    if(tts.bound<0)tts.uStart=0;
+    pause();
+  }
+  followPart=null;
+  getBook()?.querySelectorAll('.speaking').forEach(el=>el.classList.remove('speaking'));
+  player.classList.add('speech-error');
+  $('tNow').textContent=message;
+  setPh();
 };
-const noSound=()=>{pause();player.classList.add('open');$('tMore').setAttribute('aria-expanded',true);setTimeout(setPh,300);$('tNow').textContent='沒有聽到聲音？請確認手機不是靜音，或改用 Safari、Chrome 打開本頁（LINE 可點右下角選單選「使用預設瀏覽器開啟」）。';$('tNow').style.whiteSpace='normal'};
+const interruptedSpeech=()=>{
+  if(tts.playing)speechError('朗讀已中斷，已保留進度。點選播放即可繼續。');
+};
+const noSound=()=>speechError('無法播放。請允許瀏覽器播放聲音，再按播放重試。');
 const markItem=el=>{highlight();status();const sec=el.closest('section'),h=sec&&sec.querySelector('h2');
   {const r=getReadable().includes(el)?el:getReadable().find(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));
    if(r){const pct=Math.round(Math.min(1,(el.getBoundingClientRect().top+scrollY)/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100);put(posKey(),posOf(r)+'|'+Math.max(1,pct)+'|'+(h?h.textContent:''))}}
@@ -296,7 +321,7 @@ const speakPart=()=>{
   if(!el){pause();put('listen-'+getBook().dataset.key,'');tts.i=0;$('tNow').textContent='全書朗讀完畢';return}
   if(tts.pi===0){
     if(tts.sleepCh&&tts.startCh&&el.closest('section')!==tts.startCh){pause();tts.sleepCh=false;segPick($('tSleep'),'s','0');$('tNow').textContent='本章已朗讀完畢';return}
-    tts.parts=splitParts(cleanSpeech(el));markItem(el);
+    tts.parts=splitParts(cleanSpeech(el));
   }
   const full=tts.parts[tts.pi];
   if(!full){tts.i++;tts.pi=0;tts.off=0;speakPart();return}
@@ -313,7 +338,11 @@ const speakPart=()=>{
   const makeU=(t,i,pi)=>{
     const v=new SpeechSynthesisUtterance(t);const cur=()=>gen===tts.gen&&tts.i===i&&tts.pi===pi&&tts.keep===v;
     v.lang=tts.voice?tts.voice.lang:'zh-TW';if(tts.voice)v.voice=tts.voice;v.rate=tts.rate;v.pitch=tts.pitch;
-    v.onstart=()=>{if(cur()){clearTimeout(watch);tts.uStart=Date.now()}};
+    v.onstart=()=>{if(cur()){
+      clearTimeout(watch);tts.uStart=Date.now();
+      if(pi===0)markItem(el);else highlight();
+      requestFollow();
+    }};
     v.onboundary=e=>{if(cur()&&Number.isInteger(e.charIndex)&&e.charIndex>=0&&e.charIndex<t.length){tts.bound=e.charIndex;requestFollow()}};
     v.onend=()=>{if(cur()){clearTimeout(watch);nextSent()}};
     v.onerror=e=>{
@@ -327,12 +356,13 @@ const speakPart=()=>{
     return v;
   };
   let u;
-  tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;requestFollow();
-  if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now()}  /* already waiting in the speech queue */
+  tts.uText=text;tts.bound=-1;tts.uStart=0;tts.uRate=tts.rate;
+  if(pre&&!pre.failed&&pre.gen===gen&&pre.i===tts.i&&pre.pi===tts.pi&&!off){u=pre.u;tts.keep=u;tts.uStart=Date.now();highlight();requestFollow()}  /* already waiting in the speech queue */
   else{u=makeU(text,tts.i,tts.pi);tts.keep=u;try{synth.speak(u)}catch{interruptedSpeech();return}}
+  if(gen!==tts.gen||!tts.playing)return;
   /* put the next sentence of this paragraph in the queue now, so it follows without a gap */
   if(!GAP_SENT&&!endsScripture.test(tts.parts[tts.pi])&&!endsName(tts.parts[tts.pi])&&tts.pi+1<tts.parts.length&&tts.parts[tts.pi+1].trim()){const u2=makeU(tts.parts[tts.pi+1],tts.i,tts.pi+1);tts.pre={u:u2,gen,i:tts.i,pi:tts.pi+1};try{synth.speak(u2)}catch{tts.pre.failed=true}}
-  clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!tts.uStart&&!synth.speaking)interruptedSpeech()},5000);
+  clearTimeout(watch);watch=setTimeout(()=>{if(gen===tts.gen&&tts.playing&&!tts.uStart)interruptedSpeech()},5000);
 };
 const restartPart=(delay=150)=>{
   stopSpeech();
@@ -363,7 +393,16 @@ const resumePart=()=>{
 };
 let rateT=0;
 const liveRate=r=>{tts.rate=r;showRate(r);clearTimeout(rateT);rateT=setTimeout(()=>{if(tts.playing&&Math.abs(tts.rate-(tts.uRate||0))>0.001)resumePart()},350)};
-const play=()=>{unlock();$('tNow').style.whiteSpace='';if(!synth){$('tNow').textContent='這個瀏覽器不支援語音朗讀';return}if(!tts.items.length)buildItems();tts.playing=true;document.body.classList.add('playing');status();restartPart();ms()};
+const play=()=>{
+  unlock();
+  if(!synth){speechError('這個瀏覽器不支援語音朗讀。');return}
+  fillVoices();
+  if(!tts.voice){speechError(missingVoice);return}
+  if(!tts.items.length)buildItems();
+  tts.playing=true;
+  document.body.classList.add('playing');
+  status();restartPart();ms();
+};
 const pause=()=>{stopGlide();if(tts.playing)rememberSpeechOffset();tts.playing=false;showReturn();stopSpeech();status();ms()};
 const startAt=(el)=>{stopGlide();handScroll=false;followPart=null;showReturn();buildItems();let k=tts.items.indexOf(el);if(k<0){k=tts.items.findIndex(x=>x===el||!!(el.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING));if(k<0)k=0}tts.i=k;tts.pi=0;tts.off=0;if(tts.sleepCh)tts.startCh=curItemCh();play()};
 const fromView=()=>{buildItems();const k=tts.items.findIndex(el=>el.getBoundingClientRect().bottom>80);return tts.items[k<0?0:k]};
@@ -494,6 +533,7 @@ $('dRecap').addEventListener('click',e=>openRecap(null,false,e.currentTarget));
 $('rSpeak').addEventListener('click',()=>{
   if(!synth){$('rSpeak').textContent='此瀏覽器無法朗讀';return}
   if(window.__recapSpeaking){synth.cancel();window.__recapSpeaking=false;$('rSpeak').textContent='朗讀提要';return}
+  fillVoices();if(!tts.voice){$('rSpeak').textContent='未找到中文語音，點此重試';return}
   unlock();
   if(tts.playing)pause();
   const parts=[];$('rBody').querySelectorAll('.rwhere,#rAiOut .rai,h3,p,li').forEach(e=>{const t=e.classList.contains('rai')?e.firstChild.textContent:e.textContent;if(t.trim())parts.push(...splitParts(sayFix(t.trim())))});
@@ -504,7 +544,7 @@ $('rSpeak').addEventListener('click',()=>{
       if(window.__recapU!==u)return;
       if(k<parts.length&&endsScripture.test(parts[k-1]))setTimeout(()=>{if(window.__recapU===u)go()},GAP_SCRIPTURE);
       else go();
-    };u.onerror=e=>{if(e.error==='not-allowed'){window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音';return}if(e.error!=='interrupted'&&e.error!=='canceled')go()};window.__recapU=u;synth.speak(u)};
+    };u.onerror=()=>{if(window.__recapU!==u||!window.__recapSpeaking)return;window.__recapSpeaking=false;$('rSpeak').textContent='無法播放語音，點此重試'};window.__recapU=u;try{synth.speak(u)}catch{u.onerror()}};
   synth.cancel();setTimeout(go,150);
 });
 /* optional: Claude rewrites the recap as one paragraph (only for viewers signed in to Claude) */
