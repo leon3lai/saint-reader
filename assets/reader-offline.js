@@ -56,6 +56,7 @@ export function createOffline(notice){
   const check=()=>{
     if(!registration||!current||document.hidden||!navigator.onLine)return;
     inspect();
+    if(registration.waiting||registration.installing)return;
     const now=Date.now();
     if(now-lastCheck<900000)return;
     lastCheck=now;

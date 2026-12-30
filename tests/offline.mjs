@@ -258,6 +258,10 @@ try{
   revision=nextRelease.revision=initial+'-listed';
   nextFiles.set('offline-manifest.js','self.READER_RELEASE = '+JSON.stringify(nextRelease)+';');
   await shelf.evaluate(()=>{
+    // Count only application checks. WebKit can independently revalidate sw.js.
+    const update=ServiceWorkerRegistration.prototype.update;
+    window.updateCalls=0;
+    ServiceWorkerRegistration.prototype.update=function(){window.updateCalls++;return update.call(this)};
     const now=Date.now();Date.now=()=>now+1000000;
     window.dispatchEvent(new Event('focus'));
   });
@@ -265,10 +269,11 @@ try{
   await button.waitFor({timeout:10000});
   assert.match(await button.locator('..').textContent(),/合成新增傳記/);
   assert.equal(await shelf.locator('.bookcard').count(),7);
-  const checks=seen.filter(n=>n==='sw.js').length;
+  const checks=await shelf.evaluate(()=>window.updateCalls);
+  assert.ok(checks<=1);
   await shelf.evaluate(()=>{for(let i=0;i<5;i++)window.dispatchEvent(new Event('focus'))});
   await shelf.waitForTimeout(200);
-  assert.equal(seen.filter(n=>n==='sw.js').length,checks);
+  assert.equal(await shelf.evaluate(()=>window.updateCalls),checks);
   await context.setOffline(true);
   await button.click();
   await shelf.getByRole('button',{name:'重試',exact:true}).waitFor({timeout:3000});
