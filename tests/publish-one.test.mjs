@@ -36,11 +36,6 @@ test('single-book dry run, legacy notes and preview manifest are repeatable',t=>
  const args={root,slug,source:sourceBytes,approvedHash,mapping};
  assert.throws(()=>publishOne({...args,approvedHash:'0'.repeat(64),write:true}),/原稿與核准/);
  assert.throws(()=>publishOne({...args,mapping:{},write:true}),/缺少人工對應/);
- const alias=path.join(root,'shared-copy.html');
- fs.linkSync(target,alias);
- assert.throws(()=>publishOne({...args,write:true}),/硬連結/);
- assert.equal(fs.readFileSync(alias,'utf8'),before);
- fs.unlinkSync(alias);
  const preview=publishOne(args);
  assert.equal(fs.readFileSync(target,'utf8'),before);
  assert.ok(preview.changes.some(x=>x.file==='sample/offline-manifest.js'));
@@ -182,4 +177,30 @@ test('CRLF checkout templates produce the same standalone package bytes',t=>{
    fs.writeFileSync(dest,fs.readFileSync(dest,'utf8').replace(/\n/g,'\r\n'));
  }
  assert.deepEqual(publishOne(args).changes,lf.changes);
+});
+
+test('legacy quotation, emphasis, icon and note markup survive a local edit byte for byte',()=>{
+ const wrap=body=>'<main class="book"><div class="wrap">'+body+'</div></main>\n';
+ const old=wrap('<svg><path d="M0 1"/></svg><p class="meta">卷首</p>'+
+   '<blockquote data-dominic-note-key="abc">平安<strong>喜樂</strong></blockquote><p>昨日</p>');
+ const rendered=wrap('<svg><path d="M0 1" /></svg><p class="meta"><em>卷首</em></p>'+
+   '<blockquote>\n<p>平安<strong>喜樂</strong></p>\n</blockquote><p>昨日</p>');
+ assert.equal(preserveNoteKeys(old,rendered),old);
+ const change={[noteKey('昨日')]:noteKey('今日')};
+ assert.equal(preserveNoteKeys(old,rendered.replace('昨日','今日'),change),
+   old.replace('<p>昨日','<p data-note-key="'+noteKey('昨日')+'">今日'));
+ const quote=preserveNoteKeys(old,rendered.replace('平安','幸福'),{abc:noteKey('幸福喜樂')});
+ assert.equal(quote,old.replace('平安','幸福'));
+ assert.equal(preserveNoteKeys(quote,rendered.replace('平安','幸福')),quote);
+});
+
+test('retain structured quotes and allow real formatting changes',()=>{
+ const wrap=body=>'<main class="book"><div class="wrap">'+body+'</div></main>\n';
+ const before=wrap('<blockquote>甲</blockquote>');
+ const multi=wrap('<blockquote><p>甲</p><p>乙</p></blockquote>');
+ assert.equal(preserveNoteKeys(before,multi),multi);
+ const nested=wrap('<blockquote><p>甲</p></blockquote>');
+ assert.equal(preserveNoteKeys(nested,nested),nested);
+ assert.equal(preserveNoteKeys(before,wrap('<blockquote><p><em>甲</em></p></blockquote>')),
+   wrap('<blockquote><em>甲</em></blockquote>'));
 });

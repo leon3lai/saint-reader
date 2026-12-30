@@ -20,6 +20,22 @@ const blocks=html=>{
 export function preserveNoteKeys(before,after,mapping={}){
  if(!before)return after;
  const old=blocks(before),next=blocks(after);
+ // Markdown adds a paragraph inside a simple quotation. Restore the old
+ // wrapper before counting note targets, but never flatten multi-block quotes.
+ const quotes=[...old.book.querySelectorAll('blockquote')];
+ for(const quote of next.book.querySelectorAll('blockquote')){
+   const p=quote.firstElementChild;
+   if(p?.tagName!=='P'||p.attributes.length||quote.innerHTML.trim()!==p.outerHTML)continue;
+   const matches=quotes.filter(q=>q.textContent.trim()===p.textContent.trim()||
+     mapping[q.dataset.noteKey||q.dataset.dominicNoteKey||noteKey(q.textContent)]===noteKey(p.textContent));
+   if(matches.length===1&&!matches[0].querySelector('p'))quote.replaceChildren(...p.childNodes);
+ }
+ const meta=[...old.book.querySelectorAll('.wrap > p.meta')];
+ next.book.querySelectorAll('.wrap > p.meta').forEach((p,i)=>{
+   const em=p.firstElementChild;
+   if(em?.tagName==='EM'&&em.outerHTML===p.innerHTML&&em.innerHTML===meta[i]?.innerHTML)
+     p.replaceChildren(...em.childNodes);
+ });
  // Keep the published link labels and their note keys when the citations match.
  const oldRefs=[...old.book.querySelectorAll('ol.refs')],newRefs=[...next.book.querySelectorAll('ol.refs')];
  const sourceList=list=>[...list.children].map(item=>{
@@ -30,8 +46,8 @@ export function preserveNoteKeys(before,after,mapping={}){
  });
  if(oldRefs.length===newRefs.length&&oldRefs.every((list,i)=>JSON.stringify(sourceList(list))===JSON.stringify(sourceList(newRefs[i])))){
    oldRefs.forEach((list,i)=>newRefs[i].replaceWith(list.cloneNode(true)));
-   next.rows=rowsOf(next.book);
  }
+ next.rows=rowsOf(next.book);
  for(const el of old.book.querySelectorAll('[id]')){
    assert.ok(next.document.getElementById(el.id),'既有章節或錨點消失 '+el.id);
  }
@@ -57,8 +73,14 @@ export function preserveNoteKeys(before,after,mapping={}){
    assert.ok(!reserved.has(key)||explicit||same.length,'現有筆記鍵與新文字衝突 '+key);
    assert.ok(!restored.has(key)||!explicit&&same.length>0&&same.every(prior=>!prior.legacy),'筆記鍵對應重複 '+key);
    restored.add(key);
-   if(key!==row.key)row.el.setAttribute('data-note-key',key);
+   if(key!==row.key){
+     const prior=explicit?old.rows.find(r=>effective(r)===explicit):same[0];
+     row.el.setAttribute(prior?.el.dataset.dominicNoteKey?'data-dominic-note-key':'data-note-key',key);
+   }
  }
  for(const key of reserved)assert.ok(restored.has(key),'舊筆記鍵缺少人工對應 '+key);
- return next.book.outerHTML+'\n';
+ // linkedom inserts whitespace before SVG closing slashes.
+ const icons=/<svg\b[\s\S]*?<\/svg>/g;
+ const originals=new Map((before.match(icons)||[]).map(icon=>[icon.replace(/\s*\/>/g,' />'),icon]));
+ return next.book.outerHTML.replace(icons,icon=>originals.get(icon)??icon)+'\n';
 }
