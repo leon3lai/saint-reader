@@ -90,8 +90,16 @@ $('fNext').addEventListener('click',()=>showHit(mi+1));
 /* ================= search and filters on the shelf ================= */
 const hq=$('hq'),cards=[...document.querySelectorAll('.bookcard')];
 const cachedIndexes=new Map();
-const getIndex=async key=>{
- if(cachedIndexes.has(key))return cachedIndexes.get(key);
+const pendingIndexes=new Map();
+const getIndex=key=>{
+ if(cachedIndexes.has(key))return Promise.resolve(cachedIndexes.get(key));
+ if(!pendingIndexes.has(key)){
+   const pending=downloadIndex(key).finally(()=>pendingIndexes.delete(key));
+   pendingIndexes.set(key,pending);
+ }
+ return pendingIndexes.get(key);
+};
+const downloadIndex=async key=>{
  const path='search/'+key+'.json',expected=SEARCH_RELEASE.indexes[path];
  if(!expected)throw new Error('missing index');
  const response=await fetch('./'+path);

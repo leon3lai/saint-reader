@@ -418,6 +418,50 @@ try{
  mark('late response cannot replace the newer book selection');
  await page.setViewportSize({width:1280,height:900});await page.goto(origin+'?b=mesmin');await page.waitForSelector('#book-mesmin:visible');
  assert.equal(await page.locator('#book-mesmin').evaluate(e=>e.scrollWidth<=document.documentElement.clientWidth),true);mark('desktop layout has no horizontal overflow');
+ // Start cold so the test measures concurrent downloads rather than cached indexes.
+ const slow=await context.newPage(),slowRequests=new Map(),slowBooks=[];
+ slow.on('pageerror',e=>summary.errors.push(e.message));
+ slow.on('request',request=>{
+   if(new URL(request.url()).pathname.includes('/books/'))slowBooks.push(request.url());
+ });
+ await slow.route('**/search/*.json',async route=>{
+   const slug=new URL(route.request().url()).pathname.split('/').at(-1);
+   const count=(slowRequests.get(slug)||0)+1;
+   slowRequests.set(slug,count);
+   await new Promise(resolve=>setTimeout(resolve,1200));
+   if(slug==='mesmin.json'&&count===1)await route.fulfill({status:503,body:''});
+   else await route.continue();
+ });
+ await slow.goto(origin);
+ await slow.locator('.bookcard[data-key=mesmin]').waitFor();
+ await slow.evaluate(()=>{
+   window.searchHeadings=[];
+   const hits=document.querySelector('#hits');
+   new MutationObserver(()=>{
+     const heading=hits.querySelector('h3');
+     if(heading)window.searchHeadings.push(heading.textContent);
+   }).observe(hits,{childList:true});
+ });
+ const slowInput=slow.locator('#hq');
+ for(const term of ['阿德萊德','玫瑰','聖梅斯曼']){
+   await slowInput.fill(term);
+   await slow.locator('#hits').getByText('搜尋已列入書目的傳記…').waitFor();
+ }
+ await slow.locator('#hits').getByText('部分傳記暫時無法搜尋，請稍後重新搜尋。').waitFor();
+ const listedIndexes=catalog.books.filter(book=>book.listed).map(book=>book.slug+'.json').sort();
+ assert.deepEqual([...slowRequests.keys()].sort(),listedIndexes);
+ assert.ok([...slowRequests.values()].every(count=>count===1));
+ assert.deepEqual(await slow.evaluate(()=>window.searchHeadings),[]);
+ mark('slow search shares seven index requests across three queries and discards stale results');
+ await slowInput.fill('');
+ await slowInput.fill('聖梅斯曼');
+ await slow.locator('#hits h3').getByText('內文搜尋結果（共 21 處）').waitFor();
+ assert.deepEqual(await slow.evaluate(()=>window.searchHeadings),['內文搜尋結果（共 21 處）']);
+ assert.equal(slowRequests.get('mesmin.json'),2);
+ assert.ok([...slowRequests].every(([slug,count])=>count===(slug==='mesmin.json'?2:1)));
+ assert.deepEqual(slowBooks,[]);
+ await slow.close();
+ mark('503 retries only the failed index and restores all 21 hits without fetching books');
  assert.equal(summary.errors.length,0,summary.errors.join('\n'));mark('no browser script errors');
 }finally{
  await browser.close();await new Promise(r=>server.close(r));
