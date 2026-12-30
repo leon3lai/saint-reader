@@ -497,6 +497,12 @@ try{
  await slow.close();
  mark('503 retries only the failed index and restores all 21 hits without fetching books');
  const isolated=await context.newPage();
+ await isolated.route('**/dominic-silos/assets/reader.css',route=>route.fulfill({
+   contentType:'text/css',
+   body:fs.readFileSync(path.join(root,'dominic-silos/assets/reader.css'),'utf8')
+     .replaceAll('env(safe-area-inset-bottom)','var(--test-safe-bottom, 0px)')
+     .replace(/env\(safe-area-inset-(left|right)\)/g,'var(--test-safe-side, 0px)')
+ }));
  isolated.on('pageerror',e=>summary.errors.push(e.message));
  await isolated.addInitScript(()=>localStorage.setItem('preview-marks-dominic-silos',JSON.stringify({'2hz2g2':{h:1,n:'合成奧莉亞筆記'}})));
  await isolated.goto(origin+'dominic-silos/?b=dominic-silos#dominic-silos-s20');
@@ -504,6 +510,74 @@ try{
  await oria.waitFor();
  assert.match(await oria.textContent(),/^一位名叫奧莉亞/);
  assert.equal(await isolated.locator('.bookcard').count(),0);
+ // A 200% stress case goes beyond the current 180% in-app control.
+ await isolated.setViewportSize({width:320,height:568});
+ await isolated.locator('#openSet').tap();
+ await isolated.locator('#papers button[data-p=night]').tap();
+ const night=await isolated.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor);
+ await isolated.locator('#papers button[data-p=white]').tap();
+ assert.notEqual(await isolated.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),night);
+ await isolated.locator('#closeSet').tap();
+ await isolated.evaluate(()=>document.documentElement.style.setProperty('--z','2'));
+ for(const [width,height] of [[320,568],[390,844],[568,320],[320,568]]){
+   await isolated.setViewportSize({width,height});
+   assert.equal(await isolated.evaluate(()=>{
+     const w=document.documentElement.clientWidth;
+     const walker=document.createTreeWalker(document.querySelector('.book'),NodeFilter.SHOW_TEXT);
+     const range=document.createRange();
+     let node;
+     while((node=walker.nextNode())){
+       if(!node.textContent.trim()||node.parentElement.closest('script,template'))continue;
+       range.selectNodeContents(node);
+       if([...range.getClientRects()].some(rect=>rect.width&&(rect.left<-.5||rect.right>w+.5)))return false;
+     }
+     return document.documentElement.scrollWidth<=w;
+   }),true,'visible book text overflows at '+width+' × '+height);
+ }
+ await isolated.locator('#tPlay').tap();
+ await isolated.locator('.book .speaking').waitFor();
+ await isolated.locator('#tMore').tap();
+ await isolated.setViewportSize({width:568,height:320});
+ await isolated.evaluate(()=>{
+   document.documentElement.style.setProperty('--test-safe-bottom','21px');
+   document.documentElement.style.setProperty('--test-safe-side','44px');
+   const book=document.querySelector('.book .speaking');
+   book.dispatchEvent(new Event('touchmove',{bubbles:true}));
+   scrollBy(0,350);
+ });
+ await isolated.locator('#tReturn').waitFor();
+ const player=await isolated.locator('#player').evaluate(el=>{
+   const rect=el.getBoundingClientRect(),css=getComputedStyle(el);
+   return {top:rect.top,bottom:rect.bottom,padding:parseFloat(css.paddingBottom),left:parseFloat(css.paddingLeft)};
+ });
+ assert.ok(player.top>=124&&Math.abs(player.bottom-320)<1,JSON.stringify(player));
+ assert.deepEqual([player.padding,player.left],[29,44]);
+ const touchTarget=async id=>{
+   const control=isolated.locator('#'+id);
+   await control.scrollIntoViewIfNeeded();
+   assert.equal(await control.evaluate(el=>{
+     const r=el.getBoundingClientRect();
+     return r.width>=44&&r.height>=44&&el.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2));
+   }),true,id+' touch target is undersized or covered');
+ };
+ for(const id of ['tClose','tSlow','tFast'])await touchTarget(id);
+ const resume=isolated.locator('#tReturn');
+ await touchTarget('tReturn');await resume.tap();
+ await resume.waitFor({state:'hidden'});
+ await isolated.evaluate(()=>window.__speechBoundary(0));
+ await isolated.waitForFunction(()=>{
+   const element=document.querySelector('.book .speaking');
+   const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+   let first;while((first=walker.nextNode())&&!first.textContent.trim()){}
+   if(!first)return false;
+   const start=first.textContent.search(/\S/),r=document.createRange();
+   r.setStart(first,start);r.setEnd(first,start+1);
+   const glyph=r.getBoundingClientRect();
+   return glyph.top>=document.querySelector('#bar').getBoundingClientRect().bottom&&
+     glyph.bottom<=document.querySelector('#player').getBoundingClientRect().top;
+ });
+ await isolated.locator('#tClose').tap();
+ mark('standalone mobile at 200% keeps text, touch targets and the rotating player reading band usable');
  await isolated.close();
  mark('generated single-book preview restores an existing Dominic highlight and note');
  assert.equal(summary.errors.length,0,summary.errors.join('\n'));mark('no browser script errors');
