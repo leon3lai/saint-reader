@@ -68,16 +68,7 @@ try{
  },id);
  page.on('pageerror',e=>summary.errors.push(e.message));
  page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.url().includes('/search/'))indexRequests.push(r.url());if(r.url().endsWith('/assets/search-manifest.js'))releaseRequests.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
- // Hold the entry response so serial module discovery cannot pass this check.
- let resumeEntry;
- const entryGate=new Promise(resolve=>{resumeEntry=resolve});
- await page.route('**/assets/reader.js',async route=>{await entryGate;await route.continue()},{times:1});
- const startup=page.goto(origin);
- try{
-   await Promise.all(['reader-offline.js','reader-search.js'].map(file=>
-     page.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/assets/'+file))));
- }finally{resumeEntry()}
- await startup;await page.waitForFunction(()=>document.body.classList.contains('home'));
+ await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
  assert.equal(await page.locator('.bookcard').count(),7);
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
  assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
@@ -532,7 +523,15 @@ try{
  }));
  isolated.on('pageerror',e=>summary.errors.push(e.message));
  await isolated.addInitScript(()=>localStorage.setItem('preview-marks-dominic-silos',JSON.stringify({'2hz2g2':{h:1,n:'合成奧莉亞筆記'}})));
- await isolated.goto(origin+'dominic-silos/?b=dominic-silos#dominic-silos-s20');
+ // The single-book entry can fetch the two dependencies while its entry script is pending.
+ let resumeEntry;
+ const entryGate=new Promise(resolve=>{resumeEntry=resolve});
+ await isolated.route('**/dominic-silos/assets/reader.js',async route=>{await entryGate;await route.continue()},{times:1});
+ const waitingForPreloads=Promise.all(['reader-offline.js','reader-search.js'].map(file=>
+   isolated.waitForRequest(request=>new URL(request.url()).pathname.endsWith('/dominic-silos/assets/'+file))));
+ const standalone=isolated.goto(origin+'dominic-silos/?b=dominic-silos#dominic-silos-s20');
+ try{await waitingForPreloads}finally{resumeEntry()}
+ await standalone;
  const oria=isolated.locator('#book-dominic-silos [data-dominic-note-key="2hz2g2"].hl.hasnote');
  await oria.waitFor();
  assert.match(await oria.textContent(),/^一位名叫奧莉亞/);
