@@ -227,10 +227,10 @@ try{
  const paragraphWithName=page.locator('#dominic-silos-s15 + p');
  await paragraphWithName.tap();
  await page.locator('#tapPop [data-a=say]').tap();
- await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('（Serván）')));
- const endOfName=await page.evaluate(()=>window.__endSpeech());
  await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('（Cozcorrita）')));
- const nextName=await page.evaluate(()=>window.__utterances.find(u=>u.text.includes('（Cozcorrita）')));
+ const endOfName=await page.evaluate(()=>window.__endSpeech());
+ await page.waitForFunction(()=>window.__utterances.some(u=>u.text.includes('（Serván）')));
+ const nextName=await page.evaluate(()=>window.__utterances.find(u=>u.text.includes('（Serván）')));
  assert.ok(nextName.time-endOfName>=135,'name pause was '+(nextName.time-endOfName)+' ms');
  mark('Latin-script parenthesis is spoken with the 150 ms interval before continuing');
  await page.locator('#tMore').tap();
