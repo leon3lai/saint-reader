@@ -1,1 +1,1 @@
-export const SEARCH_RELEASE = {"fragments":{"books/dominic-silos.html":"6568c183cd99eaa6f78ee12449c427160b4b1e76d9b128d0914ec547b01fe314"},"indexes":{"search/dominic-silos.json":"335a9ec759b3eb647bfe141291dc34db6917b9daa073c8fc616ea74c76621b65"}};
+export const SEARCH_RELEASE = {"fragments":{"books/dominic-silos.html":"7a7f05321a711d7a28bdebff13fb68ff1d07c2360e8981db78b602e496a15fac"},"indexes":{"search/dominic-silos.json":"f71925d6927252c5ac978d3f30d0b5813d14f4c4f2ce67c207bae575848b528c"}};

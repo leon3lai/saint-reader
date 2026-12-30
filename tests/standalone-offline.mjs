@@ -14,7 +14,7 @@ const root=path.resolve(import.meta.dirname,'..');
 const main=process.env.STANDALONE_MAIN;
 const mounted='/saint-reader/';
 const primary='dominic-silos',secondary='offline-preview-test';
-const oldDirectory=path.join(main||root,primary);
+const oldDirectory=process.env.STANDALONE_PREVIOUS||path.join(main||root,primary);
 const candidate=process.env.STANDALONE_CANDIDATE;
 const engine=process.env.TEST_ENGINE||'chromium';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'standalone-offline-'));
@@ -114,12 +114,16 @@ try{
   await open(page,primary,chapter);await saved(page);await chapterInView(page,chapter);
   const oldKeys=await checkBookScope(page,primary);
   const aliases=await aliasKeys(page);
-  assert.equal(aliases.length,22);assert.ok(aliases.includes(legacy));
+  const priorKeys='19zspm2 rfgxam 1ow5q9a x0vtpr xczutf rf4x46 1n3pu3c 1n0y3d 123q9m4 1o1trli 2hz2g2 1f97hs0 1iauc1y 1vp5ua8 4qps47 6338v8 197nko7 gigitk 175hk9u 1rlcg2s xwd8h7 efdyz1'.split(' ');
+  const dreamKeys=['192qdti','12z3u9s','175hk9u','14y31e5'];
+  const expected=[...new Set([...priorKeys,...dreamKeys])].sort();
+  assert.deepEqual(aliases,aliases.length===priorKeys.length?priorKeys.slice().sort():expected);
   const unchangedSelector='#'+chapter+' p:not([class]):not([data-note-key]):not([data-dominic-note-key])';
   const unchangedText=(await page.locator(unchangedSelector).first().textContent()).trim();
   const stable=noteKey(unchangedText);
   assert.ok(!aliases.includes(stable));
   const sampleMarks={[legacy]:{h:1,n:'奧莉亞合成筆記'},[stable]:{h:1,n:'未修改段落合成筆記'}};
+  for(const key of dreamKeys)sampleMarks[key]={h:1,n:'夢境段落合成筆記 '+key};
   const position=await page.locator('#'+chapter+' h2').textContent();
   await page.evaluate(({sampleMarks,noteStorage,positionStorage,position,chapter})=>{
     localStorage.setItem(noteStorage,JSON.stringify(sampleMarks));
@@ -127,8 +131,10 @@ try{
     localStorage.setItem('dominic-reader-paper','sepia');
   },{sampleMarks,noteStorage,positionStorage,position,chapter});
   const verifyStorage=async page=>{
-    await page.waitForFunction(()=>document.documentElement.dataset.paper==='sepia'&&document.querySelectorAll('.book .hl.hasnote').length===2);
-    assert.deepEqual(await aliasKeys(page),aliases);
+    await page.waitForFunction(()=>document.documentElement.dataset.paper==='sepia'&&document.querySelectorAll('.book .hl.hasnote').length===6);
+    const updated=await page.getByText(marker,{exact:true}).count();
+    assert.deepEqual(await aliasKeys(page),updated?expected:aliases);
+    assert.equal(await page.locator('#dominic-silos-s16 + p + p.hl.hasnote').count(),1);
     const marked=page.locator('.book .hl.hasnote');
     assert.equal(await marked.evaluateAll((nodes,legacy)=>nodes.filter(node=>(node.dataset.noteKey||node.dataset.dominicNoteKey)===legacy).length,legacy),1);
     assert.ok((await marked.allTextContents()).some(text=>text.trim()===unchangedText));
@@ -208,7 +214,7 @@ try{
     return rect?.bottom>0&&rect.top<innerHeight;
   },chapter);
   assert.deepEqual(await cacheKeys(other,secondary),secondKeys);
-  log('new offline release keeps 22 legacy keys, both note/highlight marks, paper and saved reading position');
+  log('new offline release keeps all 25 legacy keys, six note/highlight marks, paper and saved reading position');
 }finally{
   await browser?.close();
   server?.close();
