@@ -41,6 +41,7 @@ const loadCatalog=async()=>{
   }
 };
 const {bookIndex,listed}=await loadCatalog();
+offline.watch(listed);
 const loadingBooks=new Map(),bookSources=new WeakMap();
 const ensureBook=key=>{
   if(!bookIndex.has(key))return Promise.resolve(null);

@@ -122,3 +122,25 @@ self.addEventListener('message',event=>{
     }catch{reply.postMessage(false)}
   })());
 });
+
+// Only an explicit request from the shelf may activate a staged release.
+// Existing tabs keep their documents and playback state.
+self.addEventListener('message',event=>{
+  const port=event.ports[0],type=event.data?.type;
+  if(!port||!['listed-books','apply-release'].includes(type))return;
+  event.waitUntil((async()=>{
+    try{
+      const cache=await caches.open(shellName);
+      const response=await cache.match(urlFor('catalog.json'));
+      if(!response||!await verified(response,shell['catalog.json']))throw Error();
+      if(type==='listed-books'){
+        const {books}=await response.json();
+        port.postMessage(books.filter(b=>b.listed===true).map(({slug,name})=>({slug,name})));
+        return;
+      }
+      if(!(await Promise.all(Object.keys(shell).map(path=>cache.match(urlFor(path))))).every(Boolean))throw Error();
+      await self.skipWaiting();
+      port.postMessage(true);
+    }catch{port.postMessage(false)}
+  })());
+});

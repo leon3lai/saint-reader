@@ -1,21 +1,97 @@
 export function createOffline(notice){
   let registration=null,waiting=false,message='';
+  let current,offered,busy=false,lastCheck=0;
+  const panel=document.createElement('p');
+  panel.className='route-status';
+  panel.setAttribute('role','status');
+  panel.hidden=true;
+  document.getElementById('shelfTitle').before(panel);
+  const show=(text,label,click)=>{
+    panel.textContent=text+' ';
+    if(label){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.onclick=click;
+      panel.append(button);
+    }
+    panel.hidden=false;
+  };
+  const ask=(target,type)=>new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();reject()},10000);
+    channel.port1.onmessage=({data})=>{
+      clearTimeout(timer);channel.port1.close();
+      if(data)resolve(data);else reject();
+    };
+    target.postMessage({type},[channel.port2]);
+  });
+  const inspect=async()=>{
+    const target=registration?.waiting;
+    if(!current||!target||offered===target||busy)return;
+    offered=target;
+    try{
+      const books=await ask(target,'listed-books');
+      if(registration.waiting!==target)return;
+      const names=books.filter(b=>!current.has(b.slug)).map(b=>b.name);
+      if(!names.length)return;
+      const apply=async()=>{
+        if(busy||document.getElementById('homeMain').hidden)return;
+        busy=true;
+        show('正在更新書目…');
+        try{
+          if(!navigator.onLine||target!==registration.waiting)throw Error();
+          await ask(target,'apply-release');
+          for(let i=0;i<100&&(worker.controller!==target||target.state!=='activated');i++)
+            await new Promise(resolve=>setTimeout(resolve,100));
+          if(worker.controller!==target||target.state!=='activated')throw Error();
+          if(!document.getElementById('homeMain').hidden&&!location.hash&&!location.search)location.reload();
+          else show('書目已更新，重新整理即可查看。','重新整理',()=>location.reload());
+        }catch{
+          show('暫時無法更新，原書目仍可使用。','重試',apply);
+        }finally{busy=false}
+      };
+      show('新增傳記：'+names.join('、'),'更新書目',apply);
+      render();
+    }catch{offered=null}
+  };
+  const check=()=>{
+    if(!registration||!current||document.hidden||!navigator.onLine)return;
+    inspect();
+    const now=Date.now();
+    if(now-lastCheck<900000)return;
+    lastCheck=now;
+    registration.update().catch(()=>{});
+  };
+  const watch=listed=>{
+    if(!listed.length)return;
+    current=new Set(listed.map(b=>b.slug));
+    lastCheck=Date.now(); // registration already checks at startup
+    worker?.addEventListener('controllerchange',()=>{
+      if(offered&&!busy&&!registration.waiting){
+        offered=null;
+        show('其他分頁已更新書目。','重新整理',()=>location.reload());
+      }
+    });
+    inspect();
+    for(const type of ['focus','pageshow','online'])window.addEventListener(type,check);
+    document.addEventListener('visibilitychange',check);
+  };
   const render=()=>{
     notice.textContent=!navigator.onLine?'目前離線。可閱讀已儲存的傳記。':
-      waiting?'新版已備妥。關閉本站分頁後重新開啟即可更新。':message;
+      waiting?'新版已備妥。'+(panel.hidden?'關閉本站分頁後重新開啟即可更新。':'可在首頁更新書目。'):message;
     notice.hidden=!notice.textContent;
   };
   const worker=navigator.serviceWorker;
   const registered=worker?.register(new URL('../sw.js',import.meta.url),{updateViaCache:'none'})
     .then(value=>{
       registration=value;
-      const update=()=>{waiting=!!value.waiting;render()};
+      const update=()=>{waiting=!!value.waiting;render();inspect();if(!waiting&&!busy)panel.hidden=true};
       value.addEventListener('updatefound',()=>value.installing?.addEventListener('statechange',update));
+      value.installing?.addEventListener('statechange',update);
       update();
       return value;
     }).catch(()=>null);
   window.addEventListener('offline',render);
-  window.addEventListener('online',()=>{render();registration?.update().catch(()=>{})});
+  window.addEventListener('online',render);
   render();
   let saveGeneration=0;
   const save=async(path,bytes,cached)=>{
@@ -45,5 +121,5 @@ export function createOffline(notice){
     render();
   };
   const clear=()=>{saveGeneration++;message='';render()};
-  return {save,clear};
+  return {save,clear,watch};
 }

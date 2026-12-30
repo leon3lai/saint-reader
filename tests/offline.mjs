@@ -231,6 +231,55 @@ try{
     return (await cache.keys()).some(entry=>entry.url.endsWith('/index.html'));
   }),true);
   mark('an evicted shell is restored from verified resources when online');
+  // Same-origin tab stays on a chapter while the shelf accepts a synthetic listing.
+  const shelf=await context.newPage();
+  await go(shelf);await visible(shelf,'.bookcard[data-key=mesmin]');
+  await next.addInitScript(()=>{
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}}});
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[],addEventListener(){},pause(){this.paused=true},resume(){this.paused=false},
+      cancel(){this.speaking=false},speak(u){if(u.text.trim()){this.speaking=true;u.onstart?.({})}}
+    }});
+  });
+  await go(next,'?b=mesmin#mesmin-c2');await visible(next,'#mesmin-c2');
+  await next.locator('#book-mesmin .startlisten').click();
+  await next.waitForFunction(()=>speechSynthesis.speaking,null,{timeout:4000});
+  await next.evaluate(()=>{
+    localStorage.setItem('preview-zoom','1.3');
+    localStorage.setItem('preview-marks-mesmin','{}');
+  });
+  const catalog=JSON.parse(fs.readFileSync(path.join(root,'catalog.json')));
+  const added=catalog.books.find(b=>!b.listed);
+  added.listed=true;added.name='合成新增傳記';
+  added.cardHtml=catalog.books[0].cardHtml.replaceAll(catalog.books[0].slug,added.slug);
+  const bytes=JSON.stringify(catalog);
+  nextFiles.set('catalog.json',bytes);
+  nextRelease.shell['catalog.json']=sha(bytes);
+  revision=nextRelease.revision=initial+'-listed';
+  nextFiles.set('offline-manifest.js','self.READER_RELEASE = '+JSON.stringify(nextRelease)+';');
+  await shelf.evaluate(()=>{
+    const now=Date.now();Date.now=()=>now+1000000;
+    window.dispatchEvent(new Event('focus'));
+  });
+  const button=shelf.getByRole('button',{name:'更新書目'});
+  await button.waitFor({timeout:10000});
+  assert.match(await button.locator('..').textContent(),/合成新增傳記/);
+  assert.equal(await shelf.locator('.bookcard').count(),7);
+  const checks=seen.filter(n=>n==='sw.js').length;
+  await shelf.evaluate(()=>{for(let i=0;i<5;i++)window.dispatchEvent(new Event('focus'))});
+  await shelf.waitForTimeout(200);
+  assert.equal(seen.filter(n=>n==='sw.js').length,checks);
+  await context.setOffline(true);
+  await button.click();
+  await shelf.getByRole('button',{name:'重試',exact:true}).waitFor({timeout:3000});
+  assert.equal(await shelf.locator('.bookcard').count(),7);
+  await context.setOffline(false);
+  await shelf.getByRole('button',{name:'重試',exact:true}).click();
+  await shelf.waitForSelector('.bookcard[data-key='+added.slug+']',{timeout:12000});
+  assert.equal(await next.evaluate(()=>speechSynthesis.speaking&&!speechSynthesis.paused),true);
+  await visible(next,'#mesmin-c2');
+  assert.deepEqual(await shelf.evaluate(()=>[localStorage.getItem('preview-zoom'),localStorage.getItem('preview-marks-mesmin')]),['1.3','{}']);
+  mark('explicit listing update, offline retry, settings and concurrent chapter survive');
   await context.close();
 }finally{
   holdInstall=false;releaseInstall();
