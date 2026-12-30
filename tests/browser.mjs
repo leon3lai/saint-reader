@@ -60,20 +60,21 @@ try{
  });
  // Keep offline-ish and no external font, API or telemetry requests.
  await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
- const page=await context.newPage(), requested=[], indexRequests=[], scripts=new Set();page.setDefaultTimeout(10000);
+ const page=await context.newPage(), requested=[], indexRequests=[], scripts=new Set(), releaseRequests=[];page.setDefaultTimeout(10000);
  const go=async suffix=>{await page.goto(origin+suffix);};
  const waitInView=id=>page.waitForFunction(id=>{
   const el=document.getElementById(id),r=el?.getBoundingClientRect();
   return !!r&&r.width>0&&r.top>=0&&r.top<window.innerHeight;
  },id);
  page.on('pageerror',e=>summary.errors.push(e.message));
- page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.url().includes('/search/'))indexRequests.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
+ page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.url().includes('/search/'))indexRequests.push(r.url());if(r.url().endsWith('/assets/search-manifest.js'))releaseRequests.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
  await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
  assert.equal(await page.locator('.bookcard').count(),7);
  assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
  assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
  assert.equal(requested.length,0);assert.equal(indexRequests.length,0);mark('home loads seven listed cards, zero biography downloads');
  assert.ok(scripts.has('reader-search.js'));
+ assert.equal(releaseRequests.length,0);
  for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(!scripts.has(file),file);
  mark('cold shelf loads the search module without fetching book controls or speech code');
  const lucyCard=page.locator('.bookcard[data-key=lucy] small').last();
@@ -118,6 +119,13 @@ try{
  await page.locator('#openNav').click();await page.locator('.dhomebtn').click();await page.waitForFunction(()=>document.body.classList.contains('home'));
  await page.goBack();await page.waitForSelector('#book-adelaide:visible');mark('browser history back and cached book');
  await page.locator('#openNav').click();await page.locator('.dhomebtn').click();await page.waitForFunction(()=>document.body.classList.contains('home'));
+ assert.equal(releaseRequests.length,0,'shelf and in-book search do not need the cross-book release');
+ await page.route('**/assets/search-manifest.js',route=>route.fulfill({status:503,body:''}),{times:1});
+ await page.locator('#hq').fill('玫瑰');
+ await page.waitForFunction(()=>document.querySelector('#hits').textContent.includes('部分傳記暫時無法搜尋'));
+ assert.equal(releaseRequests.length,1);
+ assert.equal(indexRequests.length,0);
+ await page.locator('#hq').fill('');
  await page.route('**/search/adelaide.json',async route=>{
   const response=await route.fetch();
   await route.fulfill({response,body:'{}'});
@@ -125,6 +133,7 @@ try{
  await page.locator('#hq').fill('玫瑰');
  await page.waitForFunction(()=>document.querySelector('#hits').textContent.includes('部分傳記暫時無法搜尋'));
  assert.equal(await page.locator('#shelfEmpty').isVisible(),false);
+ assert.equal(releaseRequests.length,2,'the next query retries one shared release request');
  await page.unroute('**/search/adelaide.json');
  await page.locator('#hq').fill('');
  await page.waitForTimeout(300);
