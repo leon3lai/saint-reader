@@ -521,7 +521,7 @@ try{
  await isolated.evaluate(()=>document.documentElement.style.setProperty('--z','2'));
  for(const [width,height] of [[320,568],[390,844],[568,320],[320,568]]){
    await isolated.setViewportSize({width,height});
-   assert.equal(await isolated.evaluate(()=>{
+   const overflow=await isolated.evaluate(()=>{
      const w=document.documentElement.clientWidth;
      const walker=document.createTreeWalker(document.querySelector('.book'),NodeFilter.SHOW_TEXT);
      const range=document.createRange();
@@ -529,10 +529,12 @@ try{
      while((node=walker.nextNode())){
        if(!node.textContent.trim()||node.parentElement.closest('script,template'))continue;
        range.selectNodeContents(node);
-       if([...range.getClientRects()].some(rect=>rect.width&&(rect.left<-.5||rect.right>w+.5)))return false;
+       const clipped=[...range.getClientRects()].find(rect=>rect.width&&(rect.left<-.5||rect.right>w+.5));
+       if(clipped)return {element:node.parentElement.tagName,role:node.parentElement.className,left:clipped.left,right:clipped.right,w};
      }
-     return document.documentElement.scrollWidth<=w;
-   }),true,'visible book text overflows at '+width+' × '+height);
+     return document.documentElement.scrollWidth>w?{scrollWidth:document.documentElement.scrollWidth,w}:null;
+   });
+   assert.equal(overflow,null,'visible book text overflows at '+width+' × '+height+' '+JSON.stringify(overflow));
  }
  await isolated.locator('#tPlay').tap();
  await isolated.locator('.book .speaking').waitFor();

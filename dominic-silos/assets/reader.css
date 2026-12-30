@@ -110,6 +110,7 @@ button{font:inherit;color:inherit}
 
 
 
+.book{overflow-wrap:anywhere}
 .wrap{max-width:36em;margin:0 auto;padding:0 1.1em 7em}
 .toc{margin:1.6em 0 0;border:1px solid var(--line);border-radius:10px;padding:.2em 1em}
 .toc summary{cursor:pointer;padding:.7em 0;font-weight:600;color:var(--green)}
