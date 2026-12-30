@@ -307,6 +307,7 @@ try{
  }
  mark('large inline paragraph follows actual glyphs through the first utterance');
  const beforeZoom=await page.locator('#zv').textContent();
+ const savedZoom=await page.evaluate(()=>localStorage.getItem('preview-zoom'));
  await page.locator('#openSet').click();
  await page.locator('#zl').click();
  await page.locator('#closeSet').click();
@@ -316,8 +317,16 @@ try{
  await glyphInView(58);
  mark('using the real text zoom control keeps the speaking glyph visible without pausing');
 
- await page.mouse.move(170,180);
- await page.mouse.wheel(0,-500);
+ if(engine==='webkit'){
+   // Playwright does not expose wheel input for its mobile WebKit profile.
+   await page.evaluate(()=>{
+    document.querySelector('#follow-fixture').dispatchEvent(new Event('touchmove',{bubbles:true}));
+    scrollBy({top:-500,behavior:'instant'});
+   });
+ }else{
+   await page.mouse.move(170,180);
+   await page.mouse.wheel(0,-500);
+ }
  await page.locator('#tReturn').waitFor({state:'visible'});
  await page.waitForTimeout(250);
  const manualPosition=await page.evaluate(()=>scrollY);
@@ -347,6 +356,11 @@ try{
  await page.locator('#tReturn').click();
  await glyphInView(102);
  mark('a manual keyboard scroll pauses following, and return restores the same glyph');
+ await page.evaluate(value=>{
+   if(value===null)localStorage.removeItem('preview-zoom');
+   else localStorage.setItem('preview-zoom',value);
+ },savedZoom);
+
 
  await page.setViewportSize({width:390,height:844});
  await page.goto(origin+'?b=adelaide');await page.waitForSelector('#book-adelaide:visible');
