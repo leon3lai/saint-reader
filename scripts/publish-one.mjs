@@ -51,7 +51,7 @@ export function buildSolo(root,entry){
   "const put=(k,v)=>{try{localStorage.setItem(storageKey(k),v)}catch(e){}};");
  save(solo,'assets/reader.js',app);
  save(solo,'assets/reader.css',read(root,'assets/reader.css').toString()+
-  '\n#home,#homeMain{display:none}\n.wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}\n');
+  '\n#home,#homeMain{display:none}\n#routeStatus{margin-top:calc(52px + 1em)}\n.wrap .speaking.hl{outline:2px solid var(--goldt);outline-offset:2px}\n');
  syncManifests(solo,{solo:true});
 }
 
