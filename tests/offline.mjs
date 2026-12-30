@@ -4,6 +4,7 @@ import http from 'node:http';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {chromium,webkit} from 'playwright-core';
+import {buildIndex} from '../scripts/search-index.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
 const engine=process.env.TEST_ENGINE||'chromium';
@@ -12,9 +13,20 @@ const mount='/saint-reader/';
 const manifest=fs.readFileSync(path.join(root,'offline-manifest.js'),'utf8');
 const prepared=JSON.parse(manifest.slice(manifest.indexOf('{'),manifest.lastIndexOf('}')+1));
 const initial=prepared.revision;
-const changedBook='books/mesmin.html';
-const changedBytes=Buffer.concat([fs.readFileSync(path.join(root,changedBook)),Buffer.from('<!-- next release test fixture -->')]);
-const changedHash=createHash('sha256').update(changedBytes).digest('hex');
+const changedBook='books/mesmin.html',changedIndex='search/mesmin.json';
+const stableIndex='search/adelaide.json',searchManifest='assets/search-manifest.js';
+const oldTerm='聖梅斯曼約於公元470年',newTerm='換版驗證專用新詞';
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const originalBook=fs.readFileSync(path.join(root,changedBook),'utf8');
+assert.equal(originalBook.split(oldTerm).length,2,'the fixture must replace one published passage');
+const changedBookText=originalBook.replace(oldTerm,newTerm);
+const changedIndexText=JSON.stringify(buildIndex(changedBookText,'mesmin'))+'\n';
+const nextFragments={...prepared.fragments,[changedBook]:sha(changedBookText)};
+const nextIndexes={...prepared.indexes,[changedIndex]:sha(changedIndexText)};
+const nextSearchText='export const SEARCH_RELEASE = '+JSON.stringify({fragments:nextFragments,indexes:nextIndexes})+';\n';
+const nextRelease={revision:initial+'-next',shell:{...prepared.shell,[searchManifest]:sha(nextSearchText)},fragments:nextFragments,indexes:nextIndexes};
+const nextFiles=new Map([[changedBook,changedBookText],[changedIndex,changedIndexText],[searchManifest,nextSearchText],
+  ['offline-manifest.js','self.READER_RELEASE = '+JSON.stringify(nextRelease)+';\n']]);
 let revision=initial,holdInstall=true,cutNetwork=false,brokenInstall=false;
 let releaseInstall;
 const gate=new Promise(resolve=>{releaseInstall=resolve});
@@ -32,12 +44,8 @@ const server=http.createServer(async(req,res)=>{
   try{
     assert.ok(filename.startsWith(root+path.sep));
     if(fs.statSync(filename).isDirectory()){res.writeHead(301,{Location:url.pathname+'/'+url.search}).end();return}
-    const changed=revision.endsWith('-next');
-    let content=fs.readFileSync(filename);
-    if(name==='offline-manifest.js'){
-      content=manifest.replace(initial,revision);
-      if(changed)content=content.replace(prepared.fragments[changedBook],changedHash);
-    }else if(changed&&name===changedBook)content=changedBytes;
+    const fixture=revision===nextRelease.revision?nextFiles.get(name):undefined;
+    const content=fixture??(name==='offline-manifest.js'?manifest.replace(initial,revision):fs.readFileSync(filename));
     const type={'.html':'text/html','.js':'application/javascript','.json':'application/json','.css':'text/css'}[path.extname(name)]||'application/octet-stream';
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'}).end(content);
   }catch{res.writeHead(404).end()}
@@ -69,7 +77,15 @@ try{
   }),[mount+'books/mesmin.html']);
   mark('cold shelf reads no books; a book opened before control is saved and acknowledged');
 
-  // A real search fetches other fragments, but does not save them as offline books.
+  const indexKeys=tab=>tab.evaluate(async()=>{
+    const names=await caches.keys(),cache=await caches.open(names.find(name=>name.endsWith(':indexes')));
+    return (await cache.keys()).map(entry=>{const url=new URL(entry.url);return url.pathname+url.search});
+  });
+  const indexKey=(file,hash)=>mount+file+'?offline='+hash;
+  const oldKey=indexKey(changedIndex,prepared.indexes[changedIndex]);
+  const stableKey=indexKey(stableIndex,prepared.indexes[stableIndex]);
+  const newKey=indexKey(changedIndex,nextIndexes[changedIndex]);
+  // A real search fetches indexes on demand without saving other books.
   await go(page);
   await visible(page,'#hq');
   await page.locator('#hq').fill('阿德萊德');
@@ -81,6 +97,11 @@ try{
     return (await cache.keys()).some(entry=>entry.url.includes('/adelaide.html'));
   }),false);
   mark('cross-book search does not count as opening a book');
+  await page.locator('#hq').fill(oldTerm);
+  await visible(page,'#hits .hit[data-k=mesmin]');
+  const initialKeys=await indexKeys(page);
+  assert.ok(initialKeys.includes(oldKey)&&initialKeys.includes(stableKey));
+
 
   await page.evaluate(()=>{
     localStorage.setItem('preview-paper','sepia');
@@ -128,6 +149,16 @@ try{
   await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting);
   await page.waitForFunction(()=>document.querySelector('#offlineNotice').textContent.includes('新版'));
   assert.equal(await page.evaluate(async n=>(await caches.keys()).some(name=>name.endsWith(n)),initial),true);
+  await go(page);
+  await visible(page,'#hq');
+  await page.locator('#hq').fill(oldTerm);
+  await visible(page,'#hits .hit[data-k=mesmin]');
+  await page.locator('#hq').fill(newTerm);
+  await visible(page,'#shelfEmpty');
+  assert.equal(await page.locator('#hits .hit[data-k=mesmin]').count(),0);
+  const waitingKeys=await indexKeys(page);
+  assert.ok(waitingKeys.includes(oldKey)&&waitingKeys.includes(stableKey)&&!waitingKeys.includes(newKey));
+  mark('waiting upgrade keeps the old tab on its matching index');
   await page.close();
   const next=await context.newPage();
   next.on('pageerror',error=>errors.push(error.message));
@@ -142,7 +173,17 @@ try{
     const saved=await caches.open(names.find(name=>name.endsWith(':books')));
     return !(await saved.keys()).some(entry=>entry.url.includes('/mesmin.html'));
   },revision);
+  const activeKeys=await indexKeys(next);
+  assert.ok(!activeKeys.includes(oldKey)&&activeKeys.includes(stableKey)&&!activeKeys.includes(newKey));
   cutNetwork=true;await context.setOffline(true);
+  await go(next);
+  await visible(next,'#hq');
+  await next.locator('#hq').fill('阿德萊德');
+  await visible(next,'#hits .hit[data-k=adelaide]');
+  await next.getByText('部分傳記暫時無法搜尋，請稍後重新搜尋。',{exact:true}).waitFor();
+  assert.equal(await next.locator('#hits .hit[data-k=mesmin]').count(),0);
+  assert.equal(await next.locator('#shelfEmpty').isVisible(),false);
+  mark('updated offline search retains unchanged indexes and reports the changed index missing');
   await go(next,'?b=adelaide');
   await visible(next,'#book-adelaide');
   await go(next,'?b=mesmin#mesmin-c2');
@@ -166,6 +207,18 @@ try{
   await next.waitForFunction(()=>document.querySelector('#offlineNotice').textContent.includes('已儲存'));
   assert.deepEqual(errors,[]);
   mark('valid update waits for open tabs, reclaims old shells and revised books while retaining unchanged books');
+  await go(next);
+  await visible(next,'#hq');
+  await next.locator('#hq').fill(oldTerm);
+  await visible(next,'#shelfEmpty');
+  assert.equal(await next.locator('#hits .hit[data-k=mesmin]').count(),0);
+  await next.locator('#hq').fill(newTerm);
+  await next.locator('#hits .hit[data-k=mesmin]').click();
+  await visible(next,'#book-mesmin mark.now');
+  assert.equal(await next.locator('#book-mesmin mark.now').textContent(),newTerm);
+  assert.ok((await indexKeys(next)).includes(newKey));
+  mark('reconnected search opens the exact new passage and excludes the obsolete term');
+
   // The browser may clear cached resources while retaining the registration.
   await next.evaluate(async()=>{
     const names=await caches.keys();
