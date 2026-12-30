@@ -69,7 +69,7 @@ const get=k=>{try{return localStorage.getItem('preview-'+k)}catch(e){return null
 const put=(k,v)=>{try{localStorage.setItem('preview-'+k,v)}catch(e){}};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,glide=reduce?'instant':'smooth';
 const drawer=$('drawer'),scrim=$('scrim'),sheet=$('sheet'),dlist=$('dlist');
-const wide=()=>matchMedia('(min-width:1080px)').matches;
+const desktop=matchMedia('(min-width:1080px)'),wide=()=>desktop.matches;
 
 /* state of the open book */
 let book=null,readable=[],heads=[],links=new Map(),curId=null,curCh='',saveT=0,minutes=1;
@@ -85,16 +85,93 @@ const keep=fn=>{
 
 /* panels */
 const expand=id=>dlist.querySelectorAll('.ch').forEach(li=>li.classList.toggle('open',li.dataset.ch===id));
-const closeAll=()=>{const rc=document.getElementById('recap');if(rc&&rc.classList.contains('on')){rc.classList.remove('on');if(window.speechSynthesis&&window.__recapSpeaking){speechSynthesis.cancel();window.__recapSpeaking=false}}if(!wide())drawer.classList.remove('on');sheet.classList.remove('on');scrim.classList.remove('on');$('openNav').setAttribute('aria-expanded',false);$('openSet').setAttribute('aria-expanded',false)};
+const recap=$('recap');
+let modal=null,blocked=[];
+const focusable=el=>el&&!el.closest('[inert]')&&!el.matches(':disabled')&&el.getClientRects().length&&getComputedStyle(el).visibility==='visible';
+const restoreFocus=(...choices)=>choices.find(focusable)?.focus({preventScroll:true});
+const syncPanels=()=>{
+  blocked.forEach(el=>el.inert=false);blocked=[];
+  drawer.inert=modal?.panel!==drawer&&!(book&&wide());
+  sheet.inert=modal?.panel!==sheet;
+  recap.inert=modal?.panel!==recap;
+  if(modal?.panel===drawer){drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true')}
+  else {drawer.removeAttribute('role');drawer.removeAttribute('aria-modal')}
+  if(modal?.panel===sheet)sheet.setAttribute('aria-modal','true');
+  else sheet.removeAttribute('aria-modal');
+  if(!modal)return;
+  for(const el of document.body.children){
+    if(el===modal.panel||el===scrim||el.inert)continue;
+    el.inert=true;blocked.push(el);
+  }
+};
+const useModal=(panel,trigger,close,parent=null)=>{
+  modal={panel,trigger,close,parent};syncPanels();
+  close.focus({preventScroll:true});
+};
+const hidePanels=(restore=true)=>{
+  const current=modal;
+  modal=null;
+  if(recap.classList.contains('on')&&window.speechSynthesis&&window.__recapSpeaking){
+    speechSynthesis.cancel();window.__recapSpeaking=false;
+  }
+  for(const el of [recap,drawer,sheet,scrim])el.classList.remove('on');
+  $('openNav').setAttribute('aria-expanded',false);$('openSet').setAttribute('aria-expanded',false);
+  syncPanels();
+  if(restore&&current)restoreFocus(current.trigger,current.parent?.trigger,$('where'));
+};
+const closeAll=()=>hidePanels();
 const prepNav=()=>{expand(curCh);const c=[...dlist.querySelectorAll('a.cur')].pop();if(c)c.scrollIntoView({block:'center',behavior:'instant'})};
-const openNav=(dragged)=>{closeAll();if(dragged!==true)prepNav();drawer.classList.add('on');scrim.classList.add('on');$('openNav').setAttribute('aria-expanded',true);const c=[...dlist.querySelectorAll('a.cur')].pop();if(c)c.scrollIntoView({block:'center',behavior:'instant'})};
-const openSet=()=>{closeAll();sheet.classList.add('on');scrim.classList.add('on');$('openSet').setAttribute('aria-expanded',true)};
-$('openNav').addEventListener('click',()=>openNav());
-$('where').addEventListener('click',()=>{if(!book||!wide())openNav()});
+const openNav=(dragged=false,trigger=$('openNav'))=>{
+  if(modal?.panel===drawer)return;
+  hidePanels(false);if(!dragged)prepNav();
+  drawer.classList.add('on');scrim.classList.add('on');$('openNav').setAttribute('aria-expanded',true);
+  useModal(drawer,trigger,$('closeNav'));
+  const c=[...dlist.querySelectorAll('a.cur')].pop();if(c)c.scrollIntoView({block:'center',behavior:'instant'});
+};
+const openSet=(trigger=$('openSet'))=>{
+  if(modal?.panel===sheet)return;
+  hidePanels(false);sheet.classList.add('on');scrim.classList.add('on');$('openSet').setAttribute('aria-expanded',true);
+  useModal(sheet,trigger,$('closeSet'));
+};
+const openRecapPanel=trigger=>{
+  const parent=modal?.panel===drawer?modal:null;
+  hidePanels(false);recap.classList.add('on');scrim.classList.add('on');
+  useModal(recap,trigger,$('rClose'),parent);
+};
+const closeRecapPanel=(returnToOpener=true)=>{
+  const current=modal;
+  if(current?.panel!==recap)return;
+  hidePanels(false);
+  if(returnToOpener&&current.parent&&!wide())openNav(true,current.parent.trigger);
+  if(returnToOpener&&current.trigger===$('tRecap'))showToast();
+  restoreFocus(current.trigger,current.parent?.trigger,$('where'));
+};
+const dismissPanel=()=>modal?.panel===recap?closeRecapPanel():closeAll();
+$('openNav').addEventListener('click',e=>openNav(false,e.currentTarget));
+$('where').addEventListener('click',e=>{if(!book||!wide())openNav(false,e.currentTarget)});
 $('closeNav').addEventListener('click',closeAll);
-$('openSet').addEventListener('click',()=>sheet.classList.contains('on')?closeAll():openSet());
-scrim.addEventListener('click',closeAll);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+$('openSet').addEventListener('click',e=>sheet.classList.contains('on')?closeAll():openSet(e.currentTarget));
+scrim.addEventListener('click',dismissPanel);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){dismissPanel();return}
+  if(e.key!=='Tab'||!modal)return;
+  const stops=[...modal.panel.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+    .filter(el=>el.tabIndex>=0&&focusable(el));
+  if(!stops.length)return;
+  e.preventDefault();
+  const at=stops.indexOf(document.activeElement);
+  stops[at<0?(e.shiftKey?stops.length-1:0):(at+(e.shiftKey?-1:1)+stops.length)%stops.length].focus();
+});
+desktop.addEventListener('change',()=>{
+  if(book&&wide()&&modal?.panel===drawer){
+    const active=document.activeElement;
+    hidePanels(false);
+    restoreFocus(active!==$('closeNav')?active:null,$('dRecap'),$('where'));
+  }else if(book&&!wide()&&!modal&&drawer.contains(document.activeElement)){
+    openNav(true);
+  }else syncPanels();
+});
+syncPanels();
 const jump=id=>{let el=document.getElementById(id);if(!el)return;closeAll();setTimeout(()=>el.scrollIntoView({behavior:glide,block:'start'}),wide()?0:180)};
 dlist.addEventListener('click',e=>{
   const a=e.target.closest('a[data-to]');if(!a)return;e.preventDefault();
@@ -228,7 +305,7 @@ const showToast=()=>{toast.classList.add('on');clearTimeout(toastT);toastT=setTi
 let reading=null,readingLoad=null;
 const loadReading=()=>readingLoad??=(Promise.all([
   import('./reader-book.js'),import('./reader-speech.js'),import('../tts-pronunciation.js').catch(()=>{})
-]).then(([{createBookReader}])=>reading=createBookReader({$,root,glide,closeAll,esc,get,put,placeOf,posKey,posOf,snipOf,chOf,anchor,scrim,getBook:()=>book,getReadable:()=>readable,toast,showToast})).catch(error=>{readingLoad=null;throw error}));
+]).then(([{createBookReader}])=>reading=createBookReader({$,root,glide,closeAll,esc,get,put,placeOf,posKey,posOf,snipOf,chOf,anchor,getBook:()=>book,getReadable:()=>readable,toast,showToast,openRecapPanel,closeRecapPanel})).catch(error=>{readingLoad=null;throw error}));
 let routeGeneration=0;
 const route=async()=>{
   const generation=++routeGeneration;
@@ -253,6 +330,7 @@ const route=async()=>{
   $('home').hidden=!!next;$('homeMain').hidden=!!next;
   book=next;curId=null;curCh='';if(window.__fillVoices)window.__fillVoices();
   document.body.classList.toggle('reading',!!book);document.body.classList.toggle('home',!book);
+  syncPanels();
   if(book){
     reading.prepareBook(book);reading.showBar();
     const source=bookSources.get(book);
@@ -291,7 +369,7 @@ const route=async()=>{
       showToast();
       $('tGo').onclick=()=>{toast.classList.remove('on');window.__jumpTo=el;el.scrollIntoView({block:'start',behavior:glide})};
       $('tNo').onclick=()=>{toast.classList.remove('on');put(posKey(),'')};
-      $('tRecap').onclick=()=>{toast.classList.remove('on');reading.openRecap(el,true)};
+      $('tRecap').onclick=()=>{toast.classList.remove('on');reading.openRecap(el,true,$('tRecap'))};
       $('tX').onclick=()=>toast.classList.remove('on');
     }
   }
@@ -321,7 +399,7 @@ addEventListener('touchstart',e=>{
   const t=e.touches[0],x=t.clientX,W=innerWidth;
   let mode='';
   if(e.target.closest('.recap,.player,.findbar,input,select,textarea')||document.getElementById('recap').classList.contains('on'))return;
-  if(drawer.classList.contains('on')&&!wide())mode='closeNav';
+  if(modal?.panel===drawer)mode='closeNav';
   else if(sheet.classList.contains('on'))mode='closeSet';
   else mode='open';  /* direction decides: rightward = contents, leftward = settings, from anywhere */
   if(!mode)return;

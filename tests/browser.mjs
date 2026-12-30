@@ -608,6 +608,54 @@ try{
  mark('standalone mobile at 200% keeps text, touch targets and the rotating player reading band usable');
  await isolated.close();
  mark('generated single-book preview restores an existing Dominic highlight and note');
+ const panelPage=await context.newPage();
+ await panelPage.setViewportSize({width:390,height:844});
+ await panelPage.goto(origin+'dominic-silos/#dominic-silos-c6');
+ await panelPage.locator('#book-dominic-silos:visible').waitFor();
+ const active=()=>panelPage.evaluate(()=>document.activeElement.id);
+ const focus=async id=>assert.equal(await active(),id);
+ const keyOpen=async id=>{await panelPage.locator('#'+id).focus();await panelPage.keyboard.press('Enter')};
+ const contained=async(panel,count,button='Tab')=>{
+   for(let i=0;i<count;i++){
+     await panelPage.keyboard.press(button);
+     assert.equal(await panelPage.evaluate(id=>document.getElementById(id).contains(document.activeElement),panel),true,panel+' lost keyboard focus');
+   }
+ };
+ await keyOpen('openNav');await focus('closeNav');
+ await contained('drawer',20);await contained('drawer',20,'Shift+Tab');
+ await panelPage.keyboard.press('Escape');await focus('openNav');
+ await keyOpen('where');await focus('closeNav');
+ await keyOpen('dRecap');await focus('rClose');
+ await contained('recap',8);await contained('recap',8,'Shift+Tab');
+ await panelPage.keyboard.press('Escape');
+ await focus('dRecap');
+ assert.equal(await panelPage.locator('#openNav').getAttribute('aria-expanded'),'true');
+ await keyOpen('dRecap');await focus('rClose');
+ await keyOpen('rClose');await focus('dRecap');
+ await keyOpen('closeNav');await focus('where');
+ await keyOpen('openSet');await focus('closeSet');
+ await contained('sheet',36);await contained('sheet',36,'Shift+Tab');
+ await panelPage.keyboard.press('Escape');await focus('openSet');
+ await keyOpen('openSet');await keyOpen('closeSet');await focus('openSet');
+ await panelPage.evaluate(()=>localStorage.setItem('preview-pos-dominic-silos','dominic-silos-c6~0|35|測試進度'));
+ await panelPage.goto(origin+'dominic-silos/');
+ await panelPage.locator('#tRecap:visible').waitFor();
+ await keyOpen('tRecap');await focus('rClose');
+ await panelPage.keyboard.press('Escape');await focus('tRecap');
+ await keyOpen('openNav');await focus('closeNav');
+ await panelPage.setViewportSize({width:1280,height:900});
+ await panelPage.waitForFunction(()=>!document.getElementById('main').inert);
+ await panelPage.locator('#dlist a:visible').last().focus();
+ let leftDrawer=false;
+ for(let i=0;i<4;i++){
+   await panelPage.keyboard.press('Tab');
+   if(await panelPage.evaluate(()=>!document.getElementById('drawer').contains(document.activeElement))){leftDrawer=true;break}
+ }
+ assert.equal(leftDrawer,true,'desktop sidebar must not trap Tab');
+ await keyOpen('dRecap');await focus('rClose');
+ await panelPage.keyboard.press('Escape');await focus('dRecap');
+ await panelPage.close();
+ mark('mobile panels trap keyboard focus and restore each opener; desktop sidebar remains non-modal');
  assert.equal(summary.errors.length,0,summary.errors.join('\n'));mark('no browser script errors');
 }finally{
  await browser.close();await new Promise(r=>server.close(r));
