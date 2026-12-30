@@ -36,6 +36,11 @@ test('single-book dry run, legacy notes and preview manifest are repeatable',t=>
  const args={root,slug,source:sourceBytes,approvedHash,mapping};
  assert.throws(()=>publishOne({...args,approvedHash:'0'.repeat(64),write:true}),/原稿與核准/);
  assert.throws(()=>publishOne({...args,mapping:{},write:true}),/缺少人工對應/);
+ const alias=path.join(root,'shared-copy.html');
+ fs.linkSync(target,alias);
+ assert.throws(()=>publishOne({...args,write:true}),/硬連結/);
+ assert.equal(fs.readFileSync(alias,'utf8'),before);
+ fs.unlinkSync(alias);
  const preview=publishOne(args);
  assert.equal(fs.readFileSync(target,'utf8'),before);
  assert.ok(preview.changes.some(x=>x.file==='sample/offline-manifest.js'));

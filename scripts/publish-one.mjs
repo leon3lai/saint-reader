@@ -160,7 +160,10 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
    for(const file of allowed){
      const dest=publicPath(root,file),nextBytes=read(stage,file);
      const previous=fs.existsSync(dest)?hash(fs.readFileSync(dest)):null,sha256=hash(nextBytes);
-     if(previous!==sha256)changes.push({file,previous,sha256});
+     if(previous!==sha256){
+       if(previous!==null)assert.equal(fs.lstatSync(dest).nlink,1,'不覆寫硬連結 '+file);
+       changes.push({file,previous,sha256});
+     }
    }
    if(diff)for(const {file,previous} of changes)showDiff(root,stage,file,previous);
    if(write)for(const {file} of changes)save(root,file,read(stage,file));
