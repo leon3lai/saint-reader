@@ -62,4 +62,10 @@ metadata 只填 `slug`、`listed: false`、`name`、`english`、`coverLines`（�
 
 在草稿 checkout 內加 `--standalone-only` 預演未列傳記的獨立網址。沿用單篇更新參數；首次建立時再加 `--new-preview --meta …`。核對預演後加 `--write --package-dir /本機/新資料夾`，輸出資料夾須位於 checkout 之外且尚不存在。
 
-在候選資料夾執行 `sha256sum -c SHA256SUMS`。核對後只將內層 `<slug>/` 套用到現行站點的同名路徑。首次建立前另確認目標主線的該路徑尚不存在；更新則確認它確實屬於同一本書。校驗清單留作審核。隔離單篇的直接網址與章節錨點均在該資料夾內。
+從工具 checkout 核對及預演套用：
+
+```sh
+node scripts/install-standalone.mjs --package "$NEW_OUTPUT" --slug "$SLUG" --target "$SITE_CHECKOUT"
+```
+
+確認檔案差異後加 `--write`。工具核對全部 SHA-256、單篇白名單及目標書目，只寫入 `<slug>/`，並拒絕缺檔或無法確認身分的既有目錄。請在本機專用 checkout 使用，並只接受經審核工具生成的候選包；校驗清單用來查傳輸或儲存是否變動。核對 Git diff 後再依核准範圍處理公開更新。
