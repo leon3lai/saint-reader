@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {renderBook,publishLocal,validSlug} from './render-book.mjs';
 import {hash,shellFiles,syncManifests} from './offline-manifest.mjs';
 import {preserveNoteKeys} from './note-keys.mjs';
+import {plainDirectory} from './local-path.mjs';
 import {parseHTML} from 'linkedom';
 import {esc} from '../assets/reader-search.js';
 
@@ -59,8 +60,8 @@ function standalonePackage({root,stage,slug,files,approvedHash,packageDir,write,
  let destination;
  if(packageDir){
    const absolute=path.resolve(packageDir);
-   destination=path.join(fs.realpathSync(path.dirname(absolute)),path.basename(absolute));
-   const relative=path.relative(fs.realpathSync(root),destination);
+   destination=path.join(plainDirectory(path.dirname(absolute)),path.basename(absolute));
+   const relative=path.relative(plainDirectory(root),destination);
    assert.ok(relative==='..'||relative.startsWith('..'+path.sep),'單篇包必須輸出到 checkout 之外');
    assert.ok(!exists(destination),'單篇包輸出路徑已存在');
  }
@@ -160,7 +161,7 @@ export function publishOne({root,slug,source,approvedHash,mapping={},newPreview=
  }finally{fs.rmSync(stage,{recursive:true,force:true})}
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
+if(process.argv[1]&&path.relative(import.meta.filename,process.argv[1])===''){
  const {values}=parseArgs({options:{
    slug:{type:'string'},source:{type:'string'},'approved-sha256':{type:'string'},
    'note-map':{type:'string'},'new-preview':{type:'boolean'},meta:{type:'string'},'standalone-only':{type:'boolean'},'package-dir':{type:'string'},write:{type:'boolean'},diff:{type:'boolean'}

@@ -69,3 +69,5 @@ node scripts/install-standalone.mjs --package "$NEW_OUTPUT" --slug "$SLUG" --tar
 ```
 
 確認檔案差異後加 `--write`。工具核對全部 SHA-256、單篇白名單及目標書目，只寫入 `<slug>/`，並拒絕缺檔或無法確認身分的既有目錄。請在本機專用 checkout 使用，並只接受經審核工具生成的候選包；校驗清單用來查傳輸或儲存是否變動。核對 Git diff 後再依核准範圍處理公開更新。
+
+Windows 請使用 Node.js 24。在 PowerShell 中將含空格或中文的路徑加上雙引號，例如 `--target "C:\工作區\聖人網站"`。候選包、輸出目錄的上層及目標 checkout 應使用實際路徑，工具會拒絕含符號連結或 junction 的路徑。

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {renderBook,publishLocal,bookNav} from '../scripts/render-book.mjs';
 import {hash,shellFiles,syncManifests} from '../scripts/offline-manifest.mjs';
 import {noteKey,preserveNoteKeys} from '../scripts/note-keys.mjs';
@@ -98,7 +99,12 @@ test('first preview is unlisted, isolated and rejects existing paths',t=>{
  assert.throws(()=>publishOne({...args,metadata:{...meta,slug:'different'}}),/符合 slug/);
  assert.throws(()=>publishOne({...args,metadata:{...meta,name:'不同書名'}}),/定稿標題/);
  const orphan=path.join(root,'search',slug+'.json');
- fs.symlinkSync('missing.json',orphan);
+ try{fs.symlinkSync('missing.json',orphan,'file')}
+ catch(error){
+   if(process.platform!=='win32'||!['EPERM','EACCES'].includes(error.code))throw error;
+   t.diagnostic('懸空檔案 symlink 未測：runner 權限不足。此處改驗證真實 junction 遭拒絕。');
+   fs.symlinkSync(root,orphan,'junction');
+ }
  assert.throws(()=>publishOne(args),/符號連結/);
  fs.unlinkSync(orphan);
  const standalone=publishOne({...args,standaloneOnly:true});
@@ -124,4 +130,32 @@ test('first preview is unlisted, isolated and rejects existing paths',t=>{
  syncManifests(path.join(root,slug),{solo:true,check:true});
  assert.throws(()=>publishOne({...args,write:true}),/slug 已登錄/);
  assert.deepEqual(publishOne({root,slug,source:input,approvedHash:hash(input)}).changes,[]);
+});
+
+test('standalone package refuses an intermediate link in the output path',t=>{
+ const root=makeFixture(t),slug='sample',input=Buffer.from(source('從前住在修院。'));
+ const outside=fs.mkdtempSync(path.join(os.tmpdir(),'saint-outside-'));
+ t.after(()=>fs.rmSync(outside,{recursive:true,force:true}));
+ const real=path.join(outside,'real'),linked=path.join(outside,'linked');
+ fs.mkdirSync(real);fs.mkdirSync(path.join(real,'nested'));
+ fs.symlinkSync(real,linked,process.platform==='win32'?'junction':'dir');
+ const args={root,slug,source:input,approvedHash:hash(input),standaloneOnly:true,write:true};
+ assert.throws(()=>publishOne({...args,packageDir:path.join(linked,'nested','out')}),/符號連結/);
+ assert.ok(!fs.existsSync(path.join(real,'nested','out')));
+});
+
+test('publish CLI handles a source and output path containing spaces and Unicode',t=>{
+ const outside=fs.mkdtempSync(path.join(os.tmpdir(),'saint-cli-'));
+ t.after(()=>fs.rmSync(outside,{recursive:true,force:true}));
+ const sourcePath=path.join(outside,'核准 文章.md'),metaPath=path.join(outside,'公開 資料.json');
+ const slug='windows-cli-fixture',input=Buffer.from(source('這是測試段落。'));
+ fs.writeFileSync(sourcePath,input);
+ fs.writeFileSync(metaPath,JSON.stringify(metadata(slug)));
+ const packageDir=path.join(outside,'獨立 候選');
+ const plan=JSON.parse(execFileSync(process.execPath,[path.join(repo,'scripts/publish-one.mjs'),
+   '--slug',slug,'--source',sourcePath,'--approved-sha256',hash(input),'--new-preview',
+   '--meta',metaPath,'--standalone-only','--package-dir',packageDir],{encoding:'utf8'}));
+ assert.equal(plan.mode,'standalone-dry-run');
+ assert.equal(plan.changes.length,14);
+ assert.ok(!fs.existsSync(packageDir));
 });

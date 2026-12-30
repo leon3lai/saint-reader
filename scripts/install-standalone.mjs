@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {parseArgs} from 'node:util';
 import {parseHTML} from 'linkedom';
 import {hash,shellFiles,syncManifests} from './offline-manifest.mjs';
+import {plainDirectory} from './local-path.mjs';
 import {validSlug} from './render-book.mjs';
 
 const stat=file=>fs.lstatSync(file,{throwIfNoEntry:false});
@@ -17,15 +18,6 @@ const inside=(root,file)=>{
   const relative=path.relative(root,file);
   return !relative||(!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep));
 };
-function directory(file){
-  const absolute=path.resolve(file),{root}=path.parse(absolute);
-  let current=root;
-  for(const name of absolute.slice(root.length).split('/').filter(Boolean)){
-    current=path.join(current,name);
-    assert.ok(stat(current)?.isDirectory(),'目錄不存在或是符號連結：'+current);
-  }
-  return absolute;
-}
 const sorted=items=>[...items].sort();
 function names(dir){
   assert.ok(stat(dir)?.isDirectory(),'必須是一般目錄：'+dir);
@@ -71,8 +63,8 @@ function verifyRelease(dir,files,slug,{legacy=false}={}){
   return {entry,body};
 }
 function verifyTarget(target,slug){
-  const gitRoot=execFileSync('git',['-C',target,'rev-parse','--show-toplevel'],{encoding:'utf8'}).trim();
-  assert.equal(gitRoot,target,'目標必須是 Git checkout 根目錄');
+  const gitRoot=execFileSync('git',['-C',target,'rev-parse','--show-toplevel'],{encoding:'utf8'}).replace(/\r?\n$/,'');
+  assert.equal(path.relative(target,gitRoot),'','目標必須是 Git checkout 根目錄');
   const shelf=documentOf(read(path.join(target,'index.html')));
   const cards=[...shelf.querySelectorAll('a.bookcard')];
   const catalog=path.join(target,'catalog.json');
@@ -87,8 +79,8 @@ function verifyTarget(target,slug){
 }
 export function installStandalone({packageDir,target,slug,write=false}){
   assert.ok(validSlug(slug)&&!['assets','books','preview','scripts','search','tests'].includes(slug),'無效或保留 slug');
-  const bundle=directory(packageDir);
-  target=directory(target);
+  const bundle=plainDirectory(packageDir);
+  target=plainDirectory(target);
   const dest=path.join(target,slug);
   assert.ok(!inside(target,bundle)&&!inside(bundle,target),'候選包與目標 checkout 必須分開');
   assert.deepEqual(names(bundle),sorted(['SHA256SUMS',slug]),'必須是單篇候選包');
@@ -156,7 +148,7 @@ export function installStandalone({packageDir,target,slug,write=false}){
   }
   return {slug,mode:write?'write-local':'dry-run',changes};
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===import.meta.filename){
+if(process.argv[1]&&path.relative(import.meta.filename,process.argv[1])===''){
   const {values}=parseArgs({options:{package:{type:'string'},target:{type:'string'},slug:{type:'string'},write:{type:'boolean'}}});
   assert.ok(values.package&&values.target&&values.slug,'需指定 --package、--target 和 --slug');
   console.log(JSON.stringify(installStandalone({...values,packageDir:values.package}),null,2));

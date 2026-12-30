@@ -31,6 +31,19 @@ jobs:
       - run: npm run validate
       - run: npm test
 
+  windows-standalone:
+    name: Standalone tools (Windows, Node 24)
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/install-standalone.test.mjs tests/publish-one.test.mjs
+
   browser:
     if: github.event_name == 'pull_request'
     name: Browser regression (${{ matrix.browser }})
