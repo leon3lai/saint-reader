@@ -121,7 +121,11 @@ test('first preview is unlisted, isolated and rejects existing paths',t=>{
  assert.equal(actual.at(-1).cardHtml,'');
  for(const file of ['index.html','assets/reader.js','books/'+slug+'.html']){
    const contents=fs.readFileSync(path.join(root,slug,file),'utf8');
-   if(file==='index.html')assert.ok(contents.includes('/saint-reader/'+slug+'/'));
+   if(file==='index.html'){
+     assert.ok(contents.includes('/saint-reader/'+slug+'/'));
+     for(const asset of ['reader.js','reader-offline.js','reader-search.js'])
+       assert.ok(contents.includes('<link rel="modulepreload" href="assets/'+asset+'">'));
+   }
    if(file==='assets/reader.js')assert.ok(contents.includes('const requested="'+slug+'";'));
    if(file.endsWith(slug+'.html'))assert.ok(contents.includes('id="'+slug+'-c1"'));
  }

@@ -46,6 +46,9 @@ export function buildSolo(root,entry){
  html=replace(html,'<title>聖人傳記</title>','<title>'+esc(name)+'｜聖人傳記</title>\n'+
    '<meta name="robots" content="noindex">\n<link rel="canonical" href="https://leon3lai.github.io/saint-reader/'+slug+'/">');
  html=html.replace(/^<meta name="claude:search"[^>]*>\n/m,'');
+ const preloads=['reader.js','reader-offline.js','reader-search.js']
+   .map(file=>'<link rel="modulepreload" href="assets/'+file+'">').join('\n');
+ html=replace(html,'</head>',preloads+'\n</head>');
  save(solo,'index.html',html);
  save(solo,'catalog.json',JSON.stringify({version:1,books:[entry]},null,2)+'\n');
  let app=template(root,'assets/reader.js');
