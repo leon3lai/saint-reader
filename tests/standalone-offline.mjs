@@ -33,7 +33,7 @@ try{
   if(candidate){
     fs.cpSync(candidate,updated,{recursive:true});
   }else{
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'catalog.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,primary,'catalog.json')));
     const entry=catalog.books.find(book=>book.slug===primary);
     for(const file of [...shellFiles,bookFile,'search/'+primary+'.json','sw.js']){
       const dest=path.join(temp,file);
@@ -154,7 +154,7 @@ try{
   }
   if(main){
     await outside.goto(origin,{waitUntil:'domcontentloaded'});
-    assert.equal(await outside.locator('.bookcard').count(),7);
+    await outside.waitForFunction(()=>document.querySelectorAll('.bookcard').length===8);
   }
 
   const offline=async value=>{cutNetwork=value;await context.setOffline(value)};

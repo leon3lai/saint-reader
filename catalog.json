@@ -2,6 +2,15 @@
   "version": 1,
   "books": [
     {
+      "slug": "dominic-silos",
+      "name": "聖道明（西洛斯）",
+      "english": "Saint Dominic of Silos",
+      "minutes": 18,
+      "listed": true,
+      "fragment": "books/dominic-silos.html",
+      "cardHtml": "<a class=\"bookcard\" href=\"#dominic-silos\" data-key=\"dominic-silos\" data-tags=\"男聖人|修道者|中世紀|歐洲\" data-meta=\"聖道明（西洛斯） Saint Dominic of Silos 西洛斯本篤會院長，重建衰敗的修院，曾捐出唯一的一匹馬，幫助被俘青年的家人籌措贖金。 約1000－1073年・紀念日 12月20日 男聖人 修道者 中世紀 歐洲\"><span class=\"bicon\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 8v48M20 22h24\" stroke=\"#B79A70\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"22\" r=\"13\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"1.4\" opacity=\".6\"/></svg></span><span class=\"btext\"><b>聖道明（西洛斯）</b><i>Saint Dominic of Silos</i><span>西洛斯本篤會院長，重建衰敗的修院，曾捐出唯一的一匹馬，幫助被俘青年的家人籌措贖金。</span><small>約1000－1073年・紀念日 12月20日</small><small>閱讀時間約 18 分鐘<em class=\"bprog\"></em></small><span class=\"btags\"><em>男聖人</em><em>修道者</em><em>中世紀</em><em>歐洲</em></span></span></a>"
+    },
+    {
       "slug": "mesmin",
       "name": "聖梅斯曼",
       "english": "Saint Mesmin (Maximinus) of Micy",
@@ -71,15 +80,6 @@
       "minutes": 12,
       "listed": false,
       "fragment": "books/modestus.html",
-      "cardHtml": ""
-    },
-    {
-      "slug": "dominic-silos",
-      "name": "聖道明（西洛斯）",
-      "english": "Saint Dominic of Silos",
-      "minutes": 18,
-      "listed": false,
-      "fragment": "books/dominic-silos.html",
       "cardHtml": ""
     }
   ]

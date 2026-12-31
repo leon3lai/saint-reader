@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {validSlug} from './render-book.mjs';
+import {validSlug,bookNav} from './render-book.mjs';
 const visibleMinutes=/閱讀時間約\s*(\d+)\s*分鐘/;
 
 export function validate(root){
@@ -38,11 +38,18 @@ export function validate(root){
   for(const k of Object.keys(data))assert.ok(ids.has(k),'orphan recap '+k);
   if(!Object.keys(data).length)warnings.push('既有前情提要尚空：'+b.slug+'（原貌保留，另行補寫）');
   const redirect=fs.readFileSync(path.join(root,b.slug,'index.html'),'utf8');
-  if(!b.listed&&fs.existsSync(path.join(root,b.slug,'offline-manifest.js'))){
+  if(fs.existsSync(path.join(root,b.slug,'offline-manifest.js'))){
    assert.ok(redirect.includes('assets/reader.js')&&redirect.includes('/'+b.slug+'/'),'單篇預覽入口 '+b.slug);
    const soloCatalog=JSON.parse(fs.readFileSync(path.join(root,b.slug,'catalog.json'),'utf8'));
-   assert.deepEqual(soloCatalog.books,[b],'單篇預覽書目 '+b.slug);
-   assert.equal(fs.readFileSync(path.join(root,b.slug,b.fragment),'utf8'),f,'單篇預覽正文 '+b.slug);
+   assert.deepEqual(soloCatalog.books,[{...b,listed:false,cardHtml:''}],'獨立入口書目 '+b.slug);
+   const solo=fs.readFileSync(path.join(root,b.slug,b.fragment),'utf8');
+   // A retained standalone entry has no adjacent books. Only its navigation differs.
+   if(b.listed){
+    const listed=catalog.books.filter(row=>row.listed),i=listed.indexOf(b);
+    assert.equal(meta.navHtml,bookNav(listed[i-1],listed[i+1]));
+    assert.equal(f.split(meta.navHtml).length,3);
+   }
+   assert.equal(solo,b.listed?f.replaceAll(meta.navHtml,()=>bookNav()):f,'獨立入口正文 '+b.slug);
   }else{
    assert.ok(redirect.includes('../?b='+b.slug),'old direct URL '+b.slug);
    assert.match(redirect,/location\.replace\([^\n]+\+location\.hash\)/,'chapter hash redirect '+b.slug);
