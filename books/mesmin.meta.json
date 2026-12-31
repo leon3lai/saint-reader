@@ -9,7 +9,7 @@
   ],
   "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M30 58V24c0-9 6-14 13-14s11 5 11 10-4 9-9 9-7-3-7-7\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path><path d=\"M24 34h12\" stroke=\"#B79A70\" stroke-width=\"2.2\" stroke-linecap=\"round\"></path><path d=\"M10 56c8-3 36-3 44 0\" fill=\"none\" stroke=\"#7a9a5a\" stroke-width=\"2\" stroke-linecap=\"round\"></path></svg>",
   "listed": true,
-  "navHtml": "<span class=\"bn none\"></span><a class=\"bn next\" href=\"#adelaide\"><small>下一位聖人 ›</small><b>聖女阿德萊德</b></a>",
+  "navHtml": "<a class=\"bn prev\" href=\"#dominic-silos\"><small>‹ 上一位聖人</small><b>聖道明（西洛斯）</b></a><a class=\"bn next\" href=\"#adelaide\"><small>下一位聖人 ›</small><b>聖女阿德萊德</b></a>",
   "recap": {
     "mesmin-c1": "梅斯曼生活於五世紀末至六世紀初，是司鐸與米西修院院長，紀念日為十二月十五日。",
     "mesmin-c2": "梅斯曼約四百七十年生於凡爾登，由叔父歐斯比修照顧，在教會家庭中長大，逐漸接觸祈禱與司鐸服務。",

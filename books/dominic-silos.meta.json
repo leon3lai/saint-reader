@@ -8,8 +8,8 @@
     "紀念日：12月20日"
   ],
   "coverSvg": "<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 8v48M20 22h24\" stroke=\"#B79A70\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"22\" r=\"13\" fill=\"none\" stroke=\"#B79A70\" stroke-width=\"1.4\" opacity=\".6\"/></svg>",
-  "listed": false,
-  "navHtml": "<span class=\"bn none\"></span><span class=\"bn none\"></span>",
+  "listed": true,
+  "navHtml": "<span class=\"bn none\"></span><a class=\"bn next\" href=\"#mesmin\"><small>下一位聖人 ›</small><b>聖梅斯曼</b></a>",
   "recap": {
     "dominic-silos-c1": "道明約1000年生於卡尼亞斯，青年時成為司鐸，後加入本篤會。1041年開始治理西洛斯修院，直到1073年去世。教會於12月20日紀念他。",
     "dominic-silos-c2": "道明少年時為父親牧羊，與同伴分享麵包。父母支持他學習，日後成為司鐸的道明探訪病人、施捨窮人，後來離開故鄉到山野祈禱。",
@@ -24,5 +24,14 @@
     "dominic-silos-c11": "1076年，道明的聖髑遷至聖堂，公開敬禮確立。格里馬爾多、貝爾塞奧與伯多祿・馬林留下他的生平及奇蹟。西洛斯修院延續本篤會生活，教會於12月20日紀念道明。"
   },
   "sayOverrides": {},
-  "card": null
+  "card": {
+    "description": "西洛斯本篤會院長，重建衰敗的修院，曾捐出唯一的一匹馬，幫助被俘青年的家人籌措贖金。",
+    "lifeAndFeast": "約1000－1073年・紀念日 12月20日",
+    "tags": [
+      "男聖人",
+      "修道者",
+      "中世紀",
+      "歐洲"
+    ]
+  }
 }

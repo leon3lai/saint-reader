@@ -69,10 +69,11 @@ try{
  page.on('pageerror',e=>summary.errors.push(e.message));
  page.on('request',r=>{if(r.url().includes('/books/'))requested.push(r.url());if(r.url().includes('/search/'))indexRequests.push(r.url());if(r.url().endsWith('/assets/search-manifest.js'))releaseRequests.push(r.url());if(r.resourceType()==='script')scripts.add(new URL(r.url()).pathname.split('/').at(-1))});
  await page.goto(origin);await page.waitForFunction(()=>document.body.classList.contains('home'));
- assert.equal(await page.locator('.bookcard').count(),7);
- assert.equal(await page.locator('.bookcard').first().getAttribute('data-key'),'mesmin');
- assert.equal(await page.locator('.bookcard[data-key=modestus],.bookcard[data-key=dominic-silos]').count(),0);
- assert.equal(requested.length,0);assert.equal(indexRequests.length,0);mark('home loads seven listed cards, zero biography downloads');
+ assert.equal(await page.locator('.bookcard').count(),8);
+ assert.deepEqual(await page.locator('.bookcard').evaluateAll(cards=>cards.map(c=>c.dataset.key)),
+   ['dominic-silos','mesmin','adelaide','lucy','scholastica','dorothea','gertrude','japan-martyrs']);
+ assert.equal(await page.locator('.bookcard[data-key=modestus]').count(),0);
+ assert.equal(requested.length,0);assert.equal(indexRequests.length,0);mark('home loads eight listed cards, zero biography downloads');
  assert.ok(scripts.has('reader-search.js'));
  assert.equal(releaseRequests.length,0);
  for(const file of ['reader-book.js','reader-speech.js','tts-pronunciation.js'])assert.ok(!scripts.has(file),file);
@@ -222,7 +223,9 @@ try{
  assert.match(await page.locator('#book-mesmin .wrap p').nth(2).textContent(),/聖梅斯曼約於公元470年/);
  await page.locator('#book-mesmin .booknav.top a.next').click();await page.waitForSelector('#book-adelaide:visible');
  await page.locator('#book-adelaide .booknav.top a.prev').click();await page.waitForSelector('#book-mesmin:visible');
- mark('Mesmin first, latest summary and adjacent navigation retained');
+ await page.locator('#book-mesmin .booknav.top a.prev').click();await page.waitForSelector('#book-dominic-silos:visible');
+ await page.locator('#book-dominic-silos .booknav.top a.next').click();await page.waitForSelector('#book-mesmin:visible');
+ mark('Dominic, Mesmin and Adelaide retain reciprocal navigation');
  const quote=page.locator('#book-mesmin blockquote').first();
  assert.ok(await quote.count(),'fixture includes dialogue');
  assert.equal(await quote.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
@@ -522,7 +525,7 @@ try{
  assert.match(await page.locator('#routeMessage').textContent(),/書目暫時無法載入/);
  await page.unroute('**/catalog.json');
  await page.locator('#routeRetry').tap();await page.waitForSelector('.bookcard[data-key=mesmin]:visible');
- assert.equal(await page.locator('.bookcard').count(),7);
+ assert.equal(await page.locator('.bookcard').count(),8);
  mark('catalog server failure can recover without reloading or duplicating cards');
  await page.route('**/books/adelaide.html',async r=>{await new Promise(resolve=>setTimeout(resolve,650));await r.continue();});
  await go('');await page.waitForSelector('.bookcard[data-key=mesmin]:visible');
@@ -569,7 +572,7 @@ try{
  assert.deepEqual([...slowRequests.keys()].sort(),listedIndexes);
  assert.ok([...slowRequests.values()].every(count=>count===1));
  assert.deepEqual(await slow.evaluate(()=>window.searchHeadings),[]);
- mark('slow search shares seven index requests across three queries and discards stale results');
+ mark('slow search shares eight index requests across three queries and discards stale results');
  await slowInput.fill('');
  await slowInput.fill('聖梅斯曼');
  await slow.locator('#hits h3').getByText('內文搜尋結果（共 21 處）').waitFor();

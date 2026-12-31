@@ -24,8 +24,13 @@ const changedIndexText=JSON.stringify(buildIndex(changedBookText,'mesmin'))+'\n'
 const nextFragments={...prepared.fragments,[changedBook]:sha(changedBookText)};
 const nextIndexes={...prepared.indexes,[changedIndex]:sha(changedIndexText)};
 const nextSearchText='export const SEARCH_RELEASE = '+JSON.stringify({fragments:nextFragments,indexes:nextIndexes})+';\n';
-const nextRelease={revision:initial+'-next',shell:{...prepared.shell,[searchManifest]:sha(nextSearchText)},fragments:nextFragments,indexes:nextIndexes};
-const nextFiles=new Map([[changedBook,changedBookText],[changedIndex,changedIndexText],[searchManifest,nextSearchText],
+// Stage the previous shelf for the upgrade, then serve the real listed catalog.
+const bytes=fs.readFileSync(path.join(root,'catalog.json'),'utf8');
+const catalog=JSON.parse(bytes);
+const added=catalog.books.find(b=>b.slug==='dominic-silos');
+const previous=JSON.stringify({...catalog,books:catalog.books.map(b=>b===added?{...b,listed:false,cardHtml:''}:b)});
+const nextRelease={revision:initial+'-next',shell:{...prepared.shell,'catalog.json':sha(previous),[searchManifest]:sha(nextSearchText)},fragments:nextFragments,indexes:nextIndexes};
+const nextFiles=new Map([['catalog.json',previous],[changedBook,changedBookText],[changedIndex,changedIndexText],[searchManifest,nextSearchText],
   ['offline-manifest.js','self.READER_RELEASE = '+JSON.stringify(nextRelease)+';\n']]);
 let revision=initial,holdInstall=true,cutNetwork=false,brokenInstall=false;
 let releaseInstall;
@@ -249,11 +254,6 @@ try{
     localStorage.setItem('preview-zoom','1.3');
     localStorage.setItem('preview-marks-mesmin','{}');
   });
-  const catalog=JSON.parse(fs.readFileSync(path.join(root,'catalog.json')));
-  const added=catalog.books.find(b=>!b.listed);
-  added.listed=true;added.name='合成新增傳記';
-  added.cardHtml=catalog.books[0].cardHtml.replaceAll(catalog.books[0].slug,added.slug);
-  const bytes=JSON.stringify(catalog);
   nextFiles.set('catalog.json',bytes);
   nextRelease.shell['catalog.json']=sha(bytes);
   revision=nextRelease.revision=initial+'-listed';
@@ -268,7 +268,7 @@ try{
   });
   const button=shelf.getByRole('button',{name:'更新書目'});
   await button.waitFor({timeout:10000});
-  assert.match(await button.locator('..').textContent(),/合成新增傳記/);
+  assert.match(await button.locator('..').textContent(),/新增傳記：聖道明（西洛斯）/);
   assert.equal(await shelf.locator('.bookcard').count(),7);
   const checks=await shelf.evaluate(()=>window.updateCalls);
   assert.ok(checks<=1);
@@ -282,6 +282,11 @@ try{
   await context.setOffline(false);
   await shelf.getByRole('button',{name:'重試',exact:true}).click();
   await shelf.waitForSelector('.bookcard[data-key='+added.slug+']',{timeout:12000});
+  assert.equal(await shelf.locator('.bookcard').count(),8);
+  await shelf.locator('#hq').fill('小狗從她腹中');
+  await shelf.locator('#hits .hit[data-k=dominic-silos]').first().click();
+  await visible(shelf,'#book-dominic-silos mark.now');
+  assert.equal(await shelf.locator('#book-dominic-silos mark.now').first().textContent(),'小狗從她腹中');
   await shelf.waitForFunction(id=>document.querySelector('#verNote').textContent.endsWith(id),revision);
   assert.equal(await next.evaluate(()=>speechSynthesis.speaking&&!speechSynthesis.paused),true);
   await visible(next,'#mesmin-c2');
